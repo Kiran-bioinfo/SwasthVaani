@@ -152,11 +152,17 @@ async function seed(db: Db) {
       "ಹೌದು, ಅರ್ಥ ಆಯಿತು.", "Yes, I understood.", 0.94],
   ] as const;
 
-  for (const [id, speaker, kind, seq, kn, en, conf] of segments) {
+  const audioPaths = [
+    "demo/seg-1.mp3",
+    "demo/seg-2.mp3",
+    "demo/seg-3.mp3",
+  ];
+  for (let i = 0; i < segments.length; i++) {
+    const [id, speaker, kind, seq, kn, en, conf] = segments[i];
     await db.query(
-      `insert into utterances (id, visit_id, speaker, kind, seq, transcript_original, transcript_en, confidence)
-       values ($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [id, "dddddddd-0000-0000-0000-000000000001", speaker, kind, seq, kn, en, conf],
+      `insert into utterances (id, visit_id, speaker, kind, seq, transcript_original, transcript_en, confidence, audio_path)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [id, "dddddddd-0000-0000-0000-000000000001", speaker, kind, seq, kn, en, conf, audioPaths[i]],
     );
   }
 

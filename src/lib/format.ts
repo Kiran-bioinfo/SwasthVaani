@@ -15,3 +15,11 @@ export function shortDate(value: string | Date) {
   const d = typeof value === "string" ? new Date(value) : value;
   return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
+
+/** Client-safe: demo files live under /demo/ in the public folder */
+export function audioUrl(path: string) {
+  // Demo files in public/demo/ are served as /demo/...
+  // For production DATA_DIR storage we fall back to the API route.
+  if (path.startsWith("demo/")) return "/" + path;
+  return "/api/audio?path=" + encodeURIComponent(path);
+}

@@ -12,7 +12,7 @@ import {
   savePlan,
   updateFact,
 } from "../../actions";
-import { maskPhone } from "@/lib/format";
+import { maskPhone, audioUrl } from "@/lib/format";
 
 type Utterance = {
   id: string; seq: number; speaker: string; kind: string;
@@ -221,7 +221,7 @@ export default function VisitWorkspace({
                           ) : null}
                         </div>
                         {u.audio_path ? (
-                          <audio controls preload="none" src={`/api/audio?path=${encodeURIComponent(u.audio_path)}`} style={{ height: 28 }} />
+                          <audio controls preload="none" src={audioUrl(u.audio_path)} style={{ height: 28 }} />
                         ) : (
                           <span className="tiny muted">no audio kept</span>
                         )}
@@ -587,7 +587,7 @@ function ReplayButton({ utteranceId, utterances }: { utteranceId: string; uttera
       className="iconbtn"
       title="Replay her voice"
       onClick={() => {
-        const audio = new Audio(`/api/audio?path=${encodeURIComponent(source.audio_path!)}`);
+        const audio = new Audio(audioUrl(source.audio_path!));
         setPlaying(true);
         audio.onended = () => setPlaying(false);
         audio.play();
