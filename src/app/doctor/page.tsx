@@ -164,10 +164,16 @@ export default async function DoctorHome({
               </div>
 
               <label className="row small" style={{ gap: 8, alignItems: "flex-start" }}>
-                <input type="checkbox" name="consent" style={{ marginTop: 3 }} />
+                <input type="checkbox" name="consent_recording" style={{ marginTop: 3 }} />
                 <span>
-                  She agreed to be recorded and to receive the plan on her phone. Recorded as verbal consent, witnessed by
-                  me.
+                  She agreed to be recorded and transcribed. Recorded as verbal consent, witnessed by me.
+                </span>
+              </label>
+
+              <label className="row small" style={{ gap: 8, alignItems: "flex-start" }}>
+                <input type="checkbox" name="consent_messaging" style={{ marginTop: 3 }} />
+                <span>
+                  She agreed to receive the care plan on her phone.
                 </span>
               </label>
 

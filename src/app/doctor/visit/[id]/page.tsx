@@ -45,8 +45,11 @@ export default async function VisitPage({
   const facts = await db.query<{
     id: string; label: string; value: string | null; source: string;
     confidence: number | null; doctor_edited: boolean; is_red_flag: boolean; utterance_id: string | null;
+    amended_at: string | null; amended_by: string | null; amendment_reason: string | null;
+    acknowledged_at: string | null; acknowledged_by: string | null; resolved_at: string | null;
   }>(
-    `select id, label, value, source, confidence, doctor_edited, is_red_flag, utterance_id
+    `select id, label, value, source, confidence, doctor_edited, is_red_flag, utterance_id,
+            amended_at::text, amended_by, amendment_reason, acknowledged_at::text, acknowledged_by, resolved_at::text
      from facts where visit_id = $1 order by is_red_flag desc, created_at`,
     [id],
   );

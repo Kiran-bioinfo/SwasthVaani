@@ -134,7 +134,7 @@ a { color: var(--teal); }
 .btn-primary:hover { background: var(--teal-dark); }
 .btn-ghost { background: transparent; border-color: transparent; }
 .btn-ghost:hover { background: #efeade; }
-.btn-sm { padding: 5px 10px; font-size: 12.5px; border-radius: 8px; }
+.btn-sm { padding: 8px 14px; font-size: 12.5px; border-radius: 8px; }
 .btn-danger { color: var(--red); border-color: #e6c7c1; background: #fff; }
 .btn-danger:hover { background: var(--red-wash); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -225,7 +225,7 @@ tr:hover td { background: #fbf8f0; }
 .fact-tools { display: flex; gap: 4px; }
 
 .iconbtn {
-  width: 28px; height: 28px;
+  width: 36px; height: 36px;
   display: inline-grid; place-items: center;
   border-radius: 7px;
   border: 1px solid var(--line);
@@ -314,3 +314,21 @@ tr:hover td { background: #fbf8f0; }
 }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* ---------- reduced motion (patterns.md) ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- sticky patient banner (patterns.md: keep identity visible at consequential actions) ---------- */
+.visit-header {
+  position: sticky;
+  top: 56px;
+  z-index: 10;
+  background: var(--paper);
+  padding-bottom: 8px;
+}

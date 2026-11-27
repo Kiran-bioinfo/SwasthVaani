@@ -22,6 +22,10 @@ __pycache__/
 .venv/
 venv/
 
+# planning docs (not for submission)
+docs/
+pitch/
+
 # hackathon submission materials and planning docs (private, not for the public repo)
 pitch/
 round-1/

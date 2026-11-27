@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import {
   addFact,
   addSegment,
+  acknowledgeRedFlag,
   approveAndSend,
   askQuestion,
   confirmPlan,
   deleteFact,
+  resolveRedFlag,
   savePlan,
   updateFact,
 } from "../../actions";
@@ -22,6 +24,8 @@ type Utterance = {
 type Fact = {
   id: string; label: string; value: string | null; source: string;
   confidence: number | null; doctor_edited: boolean; is_red_flag: boolean; utterance_id: string | null;
+  amended_at: string | null; amended_by: string | null; amendment_reason: string | null;
+  acknowledged_at: string | null; acknowledged_by: string | null; resolved_at: string | null;
 };
 type Question = { id: string; seq: number; question_kn: string; question_en: string | null; answer_yes_no: boolean | null };
 type Medicine = { name: string; dose: string; times: string[]; days: number; pictogram?: string };
@@ -121,7 +125,7 @@ export default function VisitWorkspace({
   function saveSegment() {
     if (!kn.trim()) return;
     start(async () => {
-      await addSegment(visit.id, { kn, en, kind, audioPath, confidence: audioPath ? 0.9 : 1 });
+      await addSegment(visit.id, { kn, en, kind, audioPath });
       setKn(""); setEn(""); setAudioPath(null); setKind("answer");
       router.refresh();
     });
@@ -142,7 +146,7 @@ export default function VisitWorkspace({
   return (
     <main className="page">
       {/* ---------------- header ---------------- */}
-      <div className="card" style={{ marginBottom: 20 }}>
+      <div className="card visit-header" style={{ marginBottom: 20 }}>
         <div className="card-body">
           <div className="row-between" style={{ alignItems: "flex-start" }}>
             <div>
@@ -169,17 +173,51 @@ export default function VisitWorkspace({
       </div>
 
       {flags.length > 0 ? (
-        <div className="banner banner-red" style={{ marginBottom: 20 }}>
-          <div>
+        <div className="banner banner-red" style={{ marginBottom: 20, display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+          <div style={{ flex: 1 }}>
             <strong>Red flag detected. See this patient now.</strong>
             {flags.map((f) => (
               <span key={f.id} className="chip chip-red" style={{ marginRight: 6, marginTop: 6 }}>
                 {f.value}
+                {f.acknowledged_at ? <span style={{ marginLeft: 4, opacity: 0.7 }}>seen</span> : null}
+                {f.resolved_at ? <span style={{ marginLeft: 4, opacity: 0.7 }}>resolved</span> : null}
               </span>
             ))}
             <p className="tiny" style={{ marginTop: 6 }}>
               Raised by a fixed rule on the transcript, not by a model. It stays up even if the transcript is poor.
             </p>
+          </div>
+          <div className="row" style={{ gap: 6, flexShrink: 0 }}>
+            {flags.some((f) => !f.acknowledged_at) ? (
+              <button
+                className="btn btn-sm"
+                disabled={pending}
+                aria-label="Acknowledge red flags"
+                onClick={() => start(async () => {
+                  for (const f of flags.filter((x) => !x.acknowledged_at)) {
+                    await acknowledgeRedFlag(f.id, visit.id);
+                  }
+                  router.refresh();
+                })}
+              >
+                I have seen this
+              </button>
+            ) : null}
+            {flags.some((f) => f.acknowledged_at && !f.resolved_at) ? (
+              <button
+                className="btn btn-sm btn-primary"
+                disabled={pending}
+                aria-label="Resolve red flags"
+                onClick={() => start(async () => {
+                  for (const f of flags.filter((x) => x.acknowledged_at && !x.resolved_at)) {
+                    await resolveRedFlag(f.id, visit.id);
+                  }
+                  router.refresh();
+                })}
+              >
+                Resolved
+              </button>
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -297,7 +335,7 @@ export default function VisitWorkspace({
           {/* facts */}
           <section className="card">
             <div className="card-head">
-              <h2>What the app understood</h2>
+              <h2>What was recorded</h2>
               <span style={{ flex: 1 }} />
               <span className="chip chip-teal">{understood.length}</span>
             </div>
@@ -336,8 +374,8 @@ export default function VisitWorkspace({
                             {f.source === "patient" ? "heard" : f.source}
                           </span>
                           {f.doctor_edited ? <span className="chip chip-green">edited</span> : null}
-                          {f.confidence !== null && f.confidence < 0.85 ? (
-                            <span className="chip chip-saffron">{Math.round(f.confidence * 100)}%</span>
+                          {f.amended_at ? (
+                            <span className="chip chip-saffron">amended</span>
                           ) : null}
                         </div>
                       )}
@@ -349,6 +387,7 @@ export default function VisitWorkspace({
                       <button
                         className="iconbtn"
                         title="Edit"
+                        aria-label="Edit fact"
                         onClick={() => { setEditing(f.id); setEditValue(f.value ?? ""); }}
                       >
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
@@ -356,6 +395,7 @@ export default function VisitWorkspace({
                       <button
                         className="iconbtn"
                         title="Delete"
+                        aria-label="Delete fact"
                         onClick={() => start(async () => { await deleteFact(f.id, visit.id); router.refresh(); })}
                       >
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" /></svg>
@@ -586,6 +626,7 @@ function ReplayButton({ utteranceId, utterances }: { utteranceId: string; uttera
     <button
       className="iconbtn"
       title="Replay her voice"
+      aria-label="Replay her voice"
       onClick={() => {
         const audio = new Audio(audioUrl(source.audio_path!));
         setPlaying(true);

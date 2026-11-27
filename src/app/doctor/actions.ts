@@ -14,10 +14,11 @@ export async function createVisit(formData: FormData) {
   const patientId = String(formData.get("patient_id") || "");
   const newName = String(formData.get("new_name") || "").trim();
   const newPhone = String(formData.get("new_phone") || "").trim();
-  const consent = formData.get("consent") === "on";
+  const consentRecording = formData.get("consent_recording") === "on";
+  const consentMessaging = formData.get("consent_messaging") === "on";
 
-  if (!consent) {
-    redirect("/doctor?error=" + encodeURIComponent("Consent must be recorded before the visit starts."));
+  if (!consentRecording) {
+    redirect("/doctor?error=" + encodeURIComponent("Recording consent must be recorded before the visit starts."));
   }
 
   let patient = patientId;
@@ -32,13 +33,21 @@ export async function createVisit(formData: FormData) {
       [patientCode(), doctor.clinic_id, newName, newPhone, doctor.id],
     );
     patient = row.id;
-    for (const kind of ["recording", "storage", "messaging"]) {
-      await db.query(
-        `insert into consents (patient_id, consent_type, granted, method, recorded_by)
-         values ($1,$2,true,'verbal_witnessed',$3)`,
-        [patient, kind, doctor.id],
-      );
-    }
+    await db.query(
+      `insert into consents (patient_id, consent_type, granted, method, recorded_by)
+       values ($1,'recording',true,'verbal_witnessed',$2)`,
+      [patient, doctor.id],
+    );
+    await db.query(
+      `insert into consents (patient_id, consent_type, granted, method, recorded_by)
+       values ($1,'storage',true,'verbal_witnessed',$2)`,
+      [patient, doctor.id],
+    );
+    await db.query(
+      `insert into consents (patient_id, consent_type, granted, method, recorded_by)
+       values ($1,'messaging',$2,'verbal_witnessed',$3)`,
+      [patient, consentMessaging, doctor.id],
+    );
   }
 
   const [count] = await db.query<{ n: number }>(
@@ -63,7 +72,7 @@ export async function createVisit(formData: FormData) {
 
 export async function addSegment(
   visitId: string,
-  input: { kn: string; en: string; kind: string; audioPath?: string | null; confidence?: number },
+  input: { kn: string; en: string; kind: string; audioPath?: string | null },
 ) {
   const doctor = await requireStaff("doctor");
   const db = await getDb();
@@ -80,16 +89,16 @@ export async function addSegment(
   );
 
   await db.query(
-    `insert into utterances (visit_id, speaker, kind, seq, transcript_original, transcript_en, confidence, audio_path)
-     values ($1,'patient',$2,$3,$4,$5,$6,$7)`,
-    [visitId, input.kind, seqRow.n + 1, input.kn, input.en, input.confidence ?? 0.9, input.audioPath ?? null],
+    `insert into utterances (visit_id, speaker, kind, seq, transcript_original, transcript_en, audio_path)
+     values ($1,'patient',$2,$3,$4,$5,$6)`,
+    [visitId, input.kind, seqRow.n + 1, input.kn, input.en, input.audioPath ?? null],
   );
 
   const flags = detectRedFlags(input.kn, input.en);
   for (const flag of flags) {
     await db.query(
-      `insert into facts (visit_id, label, value, source, confidence, is_red_flag, red_flag_rule)
-       values ($1,'red_flag',$2,'inferred',1,true,$3)`,
+      `insert into facts (visit_id, label, value, source, is_red_flag, red_flag_rule)
+       values ($1,'red_flag',$2,'inferred',true,$3)`,
       [visitId, flag.label, flag.rule],
     );
   }
@@ -100,21 +109,98 @@ export async function addSegment(
 export async function updateFact(factId: string, visitId: string, value: string) {
   const doctor = await requireStaff("doctor");
   const db = await getDb();
-  await db.query(
-    `update facts set value = $1, doctor_edited = true
-     where id = $2 and visit_id in (select id from visits where doctor_id = $3)`,
-    [value, factId, doctor.id],
+
+  // Check if visit is already sent (acted-on record)
+  const [visit] = await db.query<{ status: string }>(
+    `select status from visits where id = $1 and doctor_id = $2`,
+    [visitId, doctor.id],
   );
+  if (!visit) throw new Error("Not your visit");
+
+  if (visit.status === "sent") {
+    // Amendment workflow: do not mutate in place. Create a new fact row
+    // linked to the original via amended_of, and mark original as amended.
+    const [original] = await db.query<{ label: string; source: string; utterance_id: string | null }>(
+      `select label, source, utterance_id from facts where id = $1`,
+      [factId],
+    );
+    if (!original) throw new Error("Fact not found");
+
+    await db.query(
+      `insert into facts (visit_id, utterance_id, label, value, source, doctor_edited, amended_of, amended_at, amended_by, amendment_reason)
+       values ($1,$2,$3,$4,$5,true,$6,now(),$7,'edited after send')`,
+      [visitId, original.utterance_id, original.label, value, original.source, factId, doctor.id],
+    );
+    await db.query(
+      `update facts set amended_at = now(), amended_by = $1, amendment_reason = 'edited after send'
+       where id = $2`,
+      [doctor.id, factId],
+    );
+    await db.query(
+      `insert into audit_log (actor_id, actor_role, clinic_id, action, entity, entity_id, meta)
+       values ($1,$2,$3,'fact.amended','fact',$4,$5::jsonb)`,
+      [doctor.id, doctor.role, (await db.query<{ clinic_id: string }>(`select clinic_id from visits where id=$1`, [visitId]))[0].clinic_id, factId, JSON.stringify({ new_value: value })],
+    );
+  } else {
+    await db.query(
+      `update facts set value = $1, doctor_edited = true
+       where id = $2 and visit_id in (select id from visits where doctor_id = $3)`,
+      [value, factId, doctor.id],
+    );
+  }
   revalidatePath(`/doctor/visit/${visitId}`);
 }
 
 export async function deleteFact(factId: string, visitId: string) {
   const doctor = await requireStaff("doctor");
   const db = await getDb();
+
+  const [visit] = await db.query<{ status: string }>(
+    `select status from visits where id = $1 and doctor_id = $2`,
+    [visitId, doctor.id],
+  );
+  if (!visit) throw new Error("Not your visit");
+
+  if (visit.status === "sent") {
+    // Amendment workflow: mark as amended (soft delete), do not remove
+    await db.query(
+      `update facts set amended_at = now(), amended_by = $1, amendment_reason = 'deleted after send'
+       where id = $2 and visit_id in (select id from visits where doctor_id = $3)`,
+      [doctor.id, factId, doctor.id],
+    );
+    await db.query(
+      `insert into audit_log (actor_id, actor_role, clinic_id, action, entity, entity_id)
+       values ($1,$2,$3,'fact.amended','fact',$4)`,
+      [doctor.id, doctor.role, (await db.query<{ clinic_id: string }>(`select clinic_id from visits where id=$1`, [visitId]))[0].clinic_id, factId],
+    );
+  } else {
+    await db.query(
+      `delete from facts
+       where id = $1 and visit_id in (select id from visits where doctor_id = $2)`,
+      [factId, doctor.id],
+    );
+  }
+  revalidatePath(`/doctor/visit/${visitId}`);
+}
+
+export async function acknowledgeRedFlag(factId: string, visitId: string) {
+  const doctor = await requireStaff("doctor");
+  const db = await getDb();
   await db.query(
-    `delete from facts
-     where id = $1 and visit_id in (select id from visits where doctor_id = $2)`,
-    [factId, doctor.id],
+    `update facts set acknowledged_at = now(), acknowledged_by = $1
+     where id = $2 and is_red_flag = true and visit_id in (select id from visits where doctor_id = $3)`,
+    [doctor.id, factId, doctor.id],
+  );
+  revalidatePath(`/doctor/visit/${visitId}`);
+}
+
+export async function resolveRedFlag(factId: string, visitId: string) {
+  const doctor = await requireStaff("doctor");
+  const db = await getDb();
+  await db.query(
+    `update facts set resolved_at = now()
+     where id = $2 and is_red_flag = true and visit_id in (select id from visits where doctor_id = $3)`,
+    [doctor.id, factId, doctor.id],
   );
   revalidatePath(`/doctor/visit/${visitId}`);
 }
@@ -129,8 +215,8 @@ export async function addFact(visitId: string, label: string, value: string) {
   if (!own) throw new Error("Not your visit");
   if (!label.trim() || !value.trim()) return;
   await db.query(
-    `insert into facts (visit_id, label, value, source, confidence, doctor_edited)
-     values ($1,$2,$3,'doctor',1,true)`,
+    `insert into facts (visit_id, label, value, source, doctor_edited)
+     values ($1,$2,$3,'doctor',true)`,
     [visitId, label.trim(), value.trim()],
   );
   revalidatePath(`/doctor/visit/${visitId}`);

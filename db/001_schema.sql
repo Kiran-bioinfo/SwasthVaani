@@ -107,6 +107,24 @@ create index patients_phone_idx on patients (phone);
 create index patients_telegram_idx on patients (telegram_chat_id);
 
 -- ---------------------------------------------------------------------------
+-- proxies: family members or caregivers acting for a patient
+-- (patterns.md: make proxy identity, scope and the person being acted for explicit)
+-- ---------------------------------------------------------------------------
+create table proxies (
+  id          uuid primary key default gen_random_uuid(),
+  patient_id  uuid not null references patients(id) on delete cascade,
+  full_name   text not null,
+  phone       text,
+  scope       text not null check (scope in ('receive_plan', 'make_decisions', 'both')),
+  created_by  uuid references staff(id) on delete set null,
+  created_at  timestamptz not null default now()
+);
+
+create index proxies_patient_idx on proxies (patient_id);
+
+alter table proxies enable row level security;
+
+-- ---------------------------------------------------------------------------
 -- visits
 -- ---------------------------------------------------------------------------
 create table visits (
@@ -120,7 +138,8 @@ create table visits (
   started_at        timestamptz not null default now(),
   approved_at       timestamptz,
   sent_at           timestamptz,
-  duration_seconds  int
+  duration_seconds  int,
+  proxy_id          uuid references proxies(id) on delete set null
 );
 
 create index visits_clinic_idx on visits (clinic_id);
@@ -168,11 +187,22 @@ create table facts (
   doctor_edited     boolean not null default false,
   is_red_flag       boolean not null default false,
   red_flag_rule     text,
+  -- amendment tracking (patterns.md: signed/acted-on records need approved correction workflow)
+  amended_of        uuid references facts(id) on delete set null,
+  amended_at        timestamptz,
+  amended_by        uuid references staff(id) on delete set null,
+  amendment_reason  text,
+  -- red flag lifecycle (patterns.md: distinguish seen, acknowledged, acted on, resolved)
+  acknowledged_at   timestamptz,
+  acknowledged_by   uuid references staff(id) on delete set null,
+  resolved_at       timestamptz,
   created_at        timestamptz not null default now()
 );
 
 create index facts_visit_idx on facts (visit_id);
 create index facts_red_flag_idx on facts (visit_id) where is_red_flag;
+create index facts_red_flag_open_idx on facts (visit_id) where is_red_flag and resolved_at is null;
+create index facts_amended_of_idx on facts (amended_of) where amended_of is not null;
 
 -- ---------------------------------------------------------------------------
 -- follow-up questions asked by the app, one at a time
@@ -317,6 +347,7 @@ create index audit_clinic_idx on audit_log (clinic_id, at desc);
 alter table clinics             enable row level security;
 alter table staff               enable row level security;
 alter table patients            enable row level security;
+alter table proxies             enable row level security;
 alter table visits              enable row level security;
 alter table utterances          enable row level security;
 alter table facts               enable row level security;
