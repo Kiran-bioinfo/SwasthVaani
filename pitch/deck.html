@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SwasthVaani pitch deck</title>
+<style>
+  @page { size: A4 landscape; margin: 0; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    color: #17211f;
+    background: #f7f4ed;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .slide {
+    width: 297mm;
+    height: 210mm;
+    padding: 18mm 20mm;
+    page-break-after: always;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background: #f7f4ed;
+  }
+  .slide:last-child { page-break-after: auto; }
+  .eyebrow {
+    font-size: 9pt;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: #0d5b52;
+    margin-bottom: 6mm;
+  }
+  h1 { font-size: 34pt; line-height: 1.1; margin: 0 0 6mm; font-weight: 600; letter-spacing: -0.01em; }
+  h2 { font-size: 24pt; line-height: 1.15; margin: 0 0 8mm; font-weight: 600; letter-spacing: -0.01em; }
+  h3 { font-size: 12pt; margin: 0 0 2mm; font-weight: 600; }
+  p, li { font-size: 12pt; line-height: 1.5; margin: 0 0 4mm; }
+  .lead { font-size: 14pt; line-height: 1.45; max-width: 210mm; }
+  .muted { color: #5a6560; }
+  .cols { display: flex; gap: 12mm; }
+  .col { flex: 1; }
+  .box {
+    border: 1px solid #e2dbcb;
+    background: #fffdf8;
+    border-radius: 3mm;
+    padding: 6mm;
+  }
+  .stat { font-size: 40pt; font-weight: 600; color: #0d5b52; line-height: 1; margin-bottom: 2mm; }
+  .stat-label { font-size: 10pt; line-height: 1.4; color: #5a6560; }
+  ol, ul { margin: 0 0 4mm; padding-left: 6mm; }
+  li { margin-bottom: 2.5mm; }
+  table { width: 100%; border-collapse: collapse; font-size: 10.5pt; }
+  th, td { text-align: left; vertical-align: top; padding: 3mm 3mm 3mm 0; border-bottom: 1px solid #e2dbcb; }
+  th { font-size: 9pt; letter-spacing: .08em; text-transform: uppercase; color: #0d5b52; }
+  td:first-child { width: 34mm; font-weight: 600; }
+  .kn { font-family: "Noto Sans Kannada", "Nirmala UI", sans-serif; }
+  .quote {
+    font-size: 14pt;
+    line-height: 1.45;
+    border-left: 2mm solid #b86f1c;
+    padding-left: 6mm;
+    margin: 6mm 0;
+    max-width: 220mm;
+  }
+  .footer { margin-top: auto; font-size: 9pt; color: #8a938e; display: flex; justify-content: space-between; }
+  .flow { display: flex; gap: 4mm; margin: 4mm 0 8mm; }
+  .step { flex: 1; border-top: 2px solid #0d5b52; padding-top: 3mm; }
+  .step b { display: block; font-size: 9pt; letter-spacing: .08em; text-transform: uppercase; color: #0d5b52; margin-bottom: 2mm; }
+  .step span { font-size: 10.5pt; line-height: 1.4; }
+  .title-slide { justify-content: center; }
+  .title-slide h1 { font-size: 44pt; }
+  .tag { display: inline-block; font-size: 9pt; border: 1px solid #0d5b52; color: #0d5b52; border-radius: 2mm; padding: 1mm 3mm; margin-right: 2mm; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; }
+  .num { font-weight: 600; color: #b86f1c; }
+</style>
+</head>
+<body>
+
+<section class="slide title-slide">
+  <div class="eyebrow">SwasthVaani · Scaler × Wispr Flow · Healthcare</div>
+  <h1>The record should be<br>in her words, not<br>someone's summary.</h1>
+  <p class="lead">A voice assistant for rural PHCs in Karnataka. The patient speaks Kannada. The doctor gets an English briefing where every line replays her own audio, and she goes home with the plan spoken in Kannada.</p>
+  <p class="muted">Working prototype, one command to start, no keys required.</p>
+  <div class="footer"><span>SwasthVaani</span><span>Round 2 submission</span></div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Problem</div>
+  <h2>A three minute consultation that the patient cannot take home.</h2>
+  <div class="cols">
+    <div class="col">
+      <p>A patient in a rural PHC near Tumakuru speaks Kannada with English words mixed in: sugar, BP, tablet, fever. The doctor has been posted there for eight months, trained in Hindi, and holds market level Kannada.</p>
+      <p>The advice leaves the room as speech. It gets written in English, in a register the patient never used, into a record she cannot read. What reaches her is a nod, a strip of tablets identified by colour, and whatever a family member remembers.</p>
+      <p>She is not careless. The system gave her nothing she could check later.</p>
+    </div>
+    <div class="col">
+      <div class="box" style="margin-bottom:6mm">
+        <div class="stat">3 min</div>
+        <div class="stat-label">Typical time a PHC doctor has per patient. A tool that adds thirty seconds per visit gets abandoned.</div>
+      </div>
+      <div class="box">
+        <div class="stat">53%</div>
+        <div class="stat-label">Indian emergency clinicians who reported at least one critical incident in the past year where poor communication played a part. n = 106, six sites.</div>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><span>Douglass et al., Int J Emerg Med 2021, PMC8459521</span><span>2</span></div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Why this is hard</div>
+  <h2>Speech models fail exactly where the stakes are highest.</h2>
+  <div class="cols">
+    <div class="col">
+      <p>The first audit of clinical speech recognition across Kannada, Hindi and Indian English found systematic errors on code mixed and vernacular speech, with error gaps by speaker role and by gender. The patient is heard worst.</p>
+      <p>So a product that quietly turns her three minutes into confident English prose is dangerous. Fluency hides the errors. A wrong duration or a dropped medicine sounds exactly as smooth as a correct one.</p>
+      <p class="muted">arXiv 2512.10967, ASR Under the Stethoscope, November 2025.</p>
+    </div>
+    <div class="col">
+      <div class="box">
+        <h3>What everyone else builds</h3>
+        <ul style="margin-bottom:0">
+          <li>Ambient scribes that summarise the conversation for the doctor. The national health authority picked a partner for this in November 2026, so we did not.</li>
+          <li>Translation apps that turn Kannada into English. The doctor already reads the English. The patient still cannot.</li>
+          <li>Symptom checkers. Liability with none of the benefit.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><span>The gap is not transcription. It is trust in what was transcribed.</span><span>3</span></div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Solution</div>
+  <h2>Provenance first. Then the plan comes back in her language.</h2>
+  <div class="flow">
+    <div class="step"><b>1 · She speaks</b><span>Recorded in separate segments, in Kannada, on the doctor's phone or tablet.</span></div>
+    <div class="step"><b>2 · He reads</b><span>An English briefing built only from what she said. Each fact carries a chip: heard, inferred, or added by the doctor.</span></div>
+    <div class="step"><b>3 · He checks</b><span>Replay plays the exact seconds of audio behind any line. Delete, edit, or ask one follow-up question.</span></div>
+    <div class="step"><b>4 · She confirms</b><span>His advice is spoken back to her in Kannada before anything is sent. The send stays locked until she agrees.</span></div>
+    <div class="step"><b>5 · She keeps it</b><span>A Kannada voice note, medicine cards instead of a prescription, warning signs, and a recheck reminder.</span></div>
+  </div>
+  <p class="lead">The unit of trust is not the summary. It is the second of audio the summary came from.</p>
+  <div class="footer"><span>Never diagnoses. Never suggests a medicine. Organises what she said and relays what he approved.</span><span>4</span></div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">The core idea, on one screen</div>
+  <h2>Every line can be checked in one tap.</h2>
+  <div class="two">
+    <div class="box">
+      <h3>What the doctor sees</h3>
+      <p style="font-size:11pt">Complaint: stomach pain<br>Duration: three days<br>Severity: cannot eat<br>Associated: vomiting once<br>Current medicines: sugar tablet, twice daily<br>Allergy: none reported</p>
+      <p style="font-size:10pt" class="muted">Each line has Replay. Replay plays her voice saying that line, not a synthetic reading.</p>
+    </div>
+    <div class="box">
+      <h3>What makes it different</h3>
+      <ul style="margin-bottom:0">
+        <li>Low confidence never gets filled in. It gets a question.</li>
+        <li>Red flags are deterministic rules on Kannada and English text, so a red banner does not depend on how good the transcription was.</li>
+        <li>The patient's confirmation is a gate in the database, not a checkbox in a flow.</li>
+        <li>Kannada is the default surface, not a dropdown.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="quote">The failure this fixes is not a missing translation. It is a record nobody can trace and a plan nobody can repeat.</div>
+  <div class="footer"><span>Provenance beats fluency</span><span>5</span></div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">The patient's side</div>
+  <h2>The plan arrives where she already lives: a voice note.</h2>
+  <div class="cols">
+    <div class="col">
+      <p>Jayamma is 61, lives near Tumakuru, and has had type 2 diabetes for five years. She cannot read a prescription. She knows her tablets by the colour of the strip, which is how she once took a double dose. Her phone does calls and voice notes. She has never typed a message.</p>
+      <p>So the plan is a spoken Kannada note she can replay for her son, medicine cards with times and pictures, the warning signs that mean come back now, and one button that says <span class="kn">ಹೌದು, ಇದು ನಾನು</span> (yes, this is me) to confirm the number belongs to her.</p>
+      <p>No OTP. Reading six digits aloud is a literacy test, and this product exists because she should not have to pass one.</p>
+    </div>
+    <div class="col">
+      <div class="box" style="margin-bottom:6mm">
+        <h3>Recheck reminder</h3>
+        <p style="margin-bottom:0;font-size:11pt">Scheduled from the plan. In the clinic's inbox, her reply is triaged as new, seen, called, or closed, with a flag for danger words, so a message about chest pain does not wait behind a queue.</p>
+      </div>
+      <div class="box">
+        <h3>If she has no smartphone</h3>
+        <p style="margin-bottom:0;font-size:11pt">The message goes to the family member's number she names aloud. The clinic can print the same card at the desk. Every screen has a manual path, because the network in a PHC corridor is not a promise.</p>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><span>One persona, designed end to end</span><span>6</span></div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Who it is for</div>
+  <h2>Small clinics first. The doctor is the buyer and the user.</h2>
+  <div class="cols">
+    <div class="col">
+      <p>SwasthVaani is sold to the PHC, not to the patient. The doctor is the person who decides, in one visit, whether the tool stays. The patient never installs anything.</p>
+      <p>India runs roughly 25,000 primary health centres. Karnataka has more than 2,000 of them. At 45 to 55 patients a day per doctor, a single working PHC is already more than a thousand consultations a month where the plan leaves the room as speech.</p>
+      <p>The first market is PHCs in Karnataka where the doctor does not speak the local dialect well: postings from other states, new MBBS graduates, and clinics serving Kannada speakers in a Hindi or English workflow.</p>
+    </div>
+    <div class="col">
+      <div class="box" style="margin-bottom:6mm">
+        <h3>Who pays</h3>
+        <p style="margin-bottom:0;font-size:11pt">A per clinic subscription, priced under the cost of one avoided admission. The clinic admin adds doctors in minutes. No integration with a hospital information system is required to start.</p>
+      </div>
+      <div class="box">
+        <h3>Who it is not for</h3>
+        <p style="margin-bottom:0;font-size:11pt">Not a triage bot, not a diagnostic tool, not a consumer app. It does not replace the doctor, and it does not speak to a patient without him.</p>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><span>Rural Health Statistics, Government of India</span><span>7</span></div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">What it depends on</div>
+  <h2>Every dependency has a fallback, and the product works with none of them.</h2>
+  <table>
+    <thead><tr><th>Depends on</th><th>Choice today</th><th>If it gets costly or stops working</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>Speech to text</td>
+        <td>faster-whisper running locally on the clinic machine or a small server. Optional hosted endpoint behind one URL.</td>
+        <td>Batch, not streaming, so cost is bounded per visit. If a hosted model becomes expensive, the local model is the default. If accuracy drops on a dialect, the doctor types or corrects, and the visit still completes.</td>
+      </tr>
+      <tr>
+        <td>Language model</td>
+        <td>Optional. Facts can be entered and corrected by hand. When enabled, it may only return strict JSON that points at a source segment.</td>
+        <td>The app is fully usable without it. Rules handle red flags. Nothing in the safety path depends on a model being available.</td>
+      </tr>
+      <tr>
+        <td>Kannada speech</td>
+        <td>Browser voice for the prototype. edge-tts or an open Indic voice model in production, generated once per plan and cached.</td>
+        <td>Fall back to the doctor's own recorded advice, which is already the more trusted voice. Text and pictogram card always accompany the audio.</td>
+      </tr>
+      <tr>
+        <td>Delivery</td>
+        <td>Telegram for the prototype, behind a channel interface. WhatsApp Business API or SMS in production.</td>
+        <td>Swap the adapter. The clinic can always print the card or read the plan aloud from the screen.</td>
+      </tr>
+      <tr>
+        <td>Hosting and data</td>
+        <td>One container with an embedded database for the demo. Managed Postgres in an India region for real clinics.</td>
+        <td>Postgres is portable. Audio retention is a policy, not a feature, so it can be shortened without a migration.</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="footer"><span>No dependency sits on the safety path</span><span>8</span></div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Safety</div>
+  <h2>What the product refuses to do is the product.</h2>
+  <div class="cols">
+    <div class="col">
+      <ul>
+        <li>It never diagnoses and never suggests a medicine.</li>
+        <li>It never sends a plan the patient has not heard and confirmed.</li>
+        <li>Red flags are keyword rules in Kannada and English, tested independently of the speech model, and they raise a banner even when the transcript is poor.</li>
+        <li>Consent is captured before a visit exists, with the purpose in plain Kannada.</li>
+      </ul>
+    </div>
+    <div class="col">
+      <ul>
+        <li>Every clinical fact points at the segment it came from. Deleting a fact removes it from the briefing and leaves a trace in the audit log.</li>
+        <li>The clinic admin sees counts, never clinical text. The platform admin sees codes and audit rows.</li>
+        <li>Audio lives behind an authenticated route, never a public URL. Real deployments need an India region and a retention review before any patient data goes in.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer"><span>DPDP Act, consent and purpose limitation by design</span><span>9</span></div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Launch plan</div>
+  <h2>One month in two PHCs, then a district, then the state.</h2>
+  <div class="cols">
+    <div class="col">
+      <div class="box" style="margin-bottom:5mm">
+        <h3><span class="num">Phase 1 · Month one</span></h3>
+        <p style="margin-bottom:0;font-size:11pt">Two or three PHCs around Tumakuru. Three to six doctors, ten to twenty patients. Success is not downloads. It is at least 90 percent of patients correctly repeating the important instructions before they leave, measured by a spoken teach back, plus a correction log showing what the system got wrong.</p>
+      </div>
+      <div class="box">
+        <h3><span class="num">Phase 2 · Months two to four</span></h3>
+        <p style="margin-bottom:0;font-size:11pt">A district health officer and two medical colleges. Each PHC admin creates their own doctors, so onboarding does not need us in the room. Target: 40 clinics, 150 doctors.</p>
+      </div>
+    </div>
+    <div class="col">
+      <div class="box" style="margin-bottom:5mm">
+        <h3><span class="num">Phase 3 · Months five to twelve</span></h3>
+        <p style="margin-bottom:0;font-size:11pt">Karnataka wide through PHC admin self serve and district contracts, then Hindi and Telugu. The same provenance model travels; only the language packs change.</p>
+      </div>
+      <div class="box">
+        <h3>How the first users arrive</h3>
+        <p style="margin-bottom:0;font-size:11pt">The doctor who was posted from another state is the wedge. He is the one who feels the language gap every hour, and he talks to the next doctor posted there. One clinic admin account brings a whole PHC.</p>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><span>Measurement: spoken teach back, correction rate, time per visit</span><span>10</span></div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">What exists today</div>
+  <h2>A working prototype, not a mockup.</h2>
+  <div class="cols">
+    <div class="col">
+      <ul>
+        <li>Four roles with server side checks: platform admin, PHC admin, doctor, and a patient who only has a chat.</li>
+        <li>Fourteen table schema with row level security on, consent gate, audit log, delivery records, reminders, and support codes on every entity.</li>
+        <li>The visit workspace: separate audio segments, replayable provenance, deterministic red flags, follow-up questions, and the patient confirmation gate.</li>
+        <li>Docker compose up, no keys, database seeds itself with a demo clinic and a finished visit.</li>
+      </ul>
+    </div>
+    <div class="col">
+      <div class="box" style="margin-bottom:5mm">
+        <h3>What is mocked, honestly</h3>
+        <p style="margin-bottom:0;font-size:11pt">Transcription is typed or picked from three scripted Kannada lines, with a speech endpoint ready behind one environment variable. Kannada playback uses the browser voice. Telegram delivery is recorded and previewed in the app instead of sent over the network.</p>
+      </div>
+      <div class="box">
+        <h3>Next</h3>
+        <p style="margin-bottom:0;font-size:11pt">Wire the local Whisper service, replace the browser voice with a cached Kannada voice, and run the teach back test with ten real patients in Tumakuru.</p>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><span>SwasthVaani · thank you</span><span>11</span></div>
+</section>
+
+</body>
+</html>
