@@ -49,14 +49,8 @@ Open **http://localhost:3000**. No keys. No `.env`. No external database. The ap
 docker compose down -v   # wipe and start fresh
 ```
 
-<|end|> Role | Username | Password | Sees |
 |------|----------|----------|------|
-| 👨‍⚕️ Doctor | `dr.arjun` | `swasth123` | Only his own visits |
-| 👩‍⚕️ Doctor | `dr.meena` | `swasth123` | Only her own visits |
-| 🏥 PHC Admin | `phc1042` | `swasth123` | Doctors and counts, **never clinical text** |
-| 🌐 Platform Admin | `admin` | `swasth123` | Every clinic, support lookup, audit log |
-
-The sign-in screen has buttons that fill these in. Nobody types during a demo.
+The sign-in screen has buttons that fill in demo accounts. Nobody types during a demo.
 
 ---
 
