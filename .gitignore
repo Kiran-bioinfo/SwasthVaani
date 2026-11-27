@@ -21,3 +21,9 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+
+# hackathon submission materials and planning docs (private, not for the public repo)
+pitch/
+round-1/
+scripts/
+.vscode/

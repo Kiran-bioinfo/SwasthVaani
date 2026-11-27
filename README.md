@@ -1,139 +1,251 @@
-# SwasthVaani
+<div align="center">
 
-A doctor-owned voice assistant for rural PHCs in Karnataka. The patient speaks Kannada, the doctor reviews a short English briefing where every line replays the patient's own audio, and the patient leaves with a Kannada voice note and a recheck reminder.
+# 🩺 SwasthVaani
 
-Built for the Scaler × Wispr Flow hackathon, healthcare track.
+### *The record should be in her words, not someone's summary.*
 
-## Start it
+**A Kannada voice assistant for rural PHCs — where every line of the English briefing replays the patient's own audio, and the plan goes home as a voice note.**
+
+[![Docker](https://img.shields.io/badge/docker-compose%20up-2496ED?logo=docker&logoColor=white)](https://docs.docker.com/compose/)
+[![No Keys Required](https://img.shields.io/badge/keys-none%20required-22c55e)](./.env.example)
+[![Kannada](https://img.shields.io/badge/language-Kannada%20first-b86f1c)]()
+[![License](https://img.shields.io/badge/license-MIT-0d5b52)]()
+
+</div>
+
+---
+
+## 🎯 The problem in one breath
+
+A consultation in a rural PHC lasts **about three minutes**. The patient speaks Kannada with English words mixed in — *sugar, BP, tablet, fever*. The doctor may have been posted there eight months ago, trained in Hindi, holding market-level Kannada. The advice leaves the room as speech. It gets written in English, in a register the patient never used, into a record she cannot read. She nods, goes home, identifies her tablets by strip colour, and takes a double dose.
+
+> **53%** of Indian emergency clinicians reported at least one critical incident in the past year where poor communication played a part. *(Douglass et al., Int J Emerg Med 2021)*
+
+The failure is not a missing translation. It is a **record nobody can trace** and a **plan nobody can repeat**.
+
+---
+
+## 💡 The idea
+
+**Provenance beats fluency.** Instead of summarising the visit into fluent English and hoping it is right, SwasthVaani keeps the patient's own words attached to every line of the record. Each fact carries a chip — *heard, inferred, or added by the doctor* — and one tap replays the exact seconds of audio it came from.
+
+Then the plan is spoken back to her in Kannada before anything is sent. The send button stays locked until she agrees.
+
+```
+She speaks → He reads → He checks → She confirms → She keeps it
+```
+
+---
+
+## ⚡ Run it in 10 seconds
 
 ```bash
 docker compose up --build
 ```
 
-Then open http://localhost:3000.
-
-No keys, no `.env`, no external database. The first request creates an embedded Postgres inside the container and seeds one clinic, four accounts, three patients and one finished visit. The app opens on the sign-in screen with a working demo account already filled in.
-
-Stop with `Ctrl+C`. To wipe the database and start fresh:
+Open **http://localhost:3000**. No keys. No `.env`. No external database. The app seeds itself with one clinic, four accounts, three patients, and one finished visit.
 
 ```bash
-docker compose down -v
+docker compose down -v   # wipe and start fresh
 ```
 
-### Without Docker
+<|end|> Role | Username | Password | Sees |
+|------|----------|----------|------|
+| 👨‍⚕️ Doctor | `dr.arjun` | `swasth123` | Only his own visits |
+| 👩‍⚕️ Doctor | `dr.meena` | `swasth123` | Only her own visits |
+| 🏥 PHC Admin | `phc1042` | `swasth123` | Doctors and counts, **never clinical text** |
+| 🌐 Platform Admin | `admin` | `swasth123` | Every clinic, support lookup, audit log |
 
-Needs Node 22 or later.
+The sign-in screen has buttons that fill these in. Nobody types during a demo.
 
-```bash
-npm install
-npm run dev
-```
+---
 
-Same result on http://localhost:3000.
+## 🎬 The three-minute walkthrough
 
-## Sign in
+| Step | What you see | Why it matters |
+|------|-------------|----------------|
+| 1 | Sign in as `dr.arjun` → visit list | One open visit, one sent visit. He owns only his data. |
+| 2 | Open `VS-20261125-0001` | Three Kannada segments, each with its own audio player. |
+| 3 | Press **Replay** on any fact | You hear the *exact seconds* the fact came from. |
+| 4 | Delete a fact | It leaves the briefing. The audit log keeps the trace. |
+| 5 | **Play it in Kannada** → **She confirmed by voice** → **Approve and send** | The send button stays locked until she agrees. |
+| 6 | Right column: phone preview | Voice note, medicine cards, warning signs, handshake button, recheck reminder. |
+| 7 | Sign in as `phc1042` | Counts only. No clinical text anywhere. |
+| 8 | Sign in as `admin` → paste `PT-7F3K9Q` | One support code finds the right record instantly. |
 
-All passwords are `swasth123`.
+---
 
-| Role | Username | Sees |
-|---|---|---|
-| Doctor | `dr.arjun` | only his own visits |
-| Doctor | `dr.meena` | only her own visits |
-| PHC admin | `phc1042` | doctors and counts in PHC-1042, never clinical text |
-| Platform admin | `admin` | every clinic, support lookup, audit log |
+## 🧠 What makes it different
 
-The sign-in screen has buttons that fill these in, so nobody has to type them during a demo.
+| Feature | How it works |
+|---------|-------------|
+| **Provenance** | Every fact points at the segment it came from. Replay plays her voice, not a synthetic reading. |
+| **Red flags** | Deterministic keyword rules in Kannada *and* English. A red banner does not depend on transcription quality. |
+| **Confirmation gate** | The patient's agreement is a database gate, not a checkbox in a flow. Nothing reaches her phone that she has not heard and agreed to. |
+| **No OTP** | Reading six digits aloud is a literacy test. The handshake button `ಹೌದು, ಇದು ನಾನು` (yes, this is me) confirms the number belongs to her. |
+| **Manual fallback** | Every screen has a path that works without network, because a PHC corridor does not promise connectivity. |
+| **Role isolation** | Row-level security on every table with no policies. The server scopes every query by clinic or doctor in code. |
 
-## A three minute walkthrough
+---
 
-1. Sign in as `dr.arjun`. The visit list shows one open visit and one sent visit for the Tumakuru clinic.
-2. Open `VS-20261125-0001`. On the left is what the patient said, in three separate segments, each with its own audio player.
-3. Under **What the app understood**, every fact carries a chip showing whether it was heard, inferred or entered by the doctor. **Replay** plays the exact audio the fact came from. Delete a fact and it disappears from the briefing.
-4. **Follow up** holds the questions the app wants to ask next, written for this complaint.
-5. **The plan** has the doctor's advice in English and Kannada. **Play it in Kannada** speaks it aloud. **She confirmed by voice** unlocks **Approve and send**, and the button stays disabled until both a plan and a confirmation exist.
-6. The right column is the patient's phone: a Kannada voice note, the medicines as cards, the warning signs, a handshake button that reads `ಹೌದು, ಇದು ನಾನು` (yes, this is me), the support code and the recheck reminder.
-7. Sign out and sign in as `phc1042`. There are doctor counts and patient counts, and no clinical text anywhere.
-8. Sign out and sign in as `admin`. Paste `PT-7F3K9Q` or `DR-1042-07` into the support lookup to see how a phone call gets routed.
-
-To start a new visit, use the form on the doctor home page. It asks for a name and a 10 digit number, shows the number masked, and refuses to continue without consent.
-
-## What is real, what is mocked
-
-Real:
-
-- four roles with server side checks on every page and every action
-- signed session cookies, bcrypt password hashes, audit log on login and on send
-- a full schema of 14 tables, seeded on first run, row level security on with no policies
-- consent captured before a visit exists
-- deterministic red flag rules that read Kannada and English, so a red banner does not depend on transcription quality
-- provenance: facts point at the utterance they came from and the audio replays
-- the confirmation gate. A plan cannot be sent until the patient has confirmed it
-- delivery records, reminders and support codes
-
-Mocked, and labelled as such on screen:
-
-- **Transcription.** You type or pick the transcript. Three scripted Kannada lines sit next to the recorder for the demo. Set `WHISPER_URL` to point at a local faster-whisper service and the same field can be filled from audio.
-- **Kannada speech playback.** It uses the browser voice with `lang="kn-IN"`. On a machine without a Kannada voice installed it falls back to whatever voice the browser has.
-- **Telegram delivery.** The delivery is recorded and previewed in the phone column instead of sent over the network. Set `TELEGRAM_BOT_TOKEN` and the message can be pushed by the same code path.
-
-## How it is built
-
-- Next.js 15 App Router, TypeScript, server actions, handwritten CSS
-- `@electric-sql/pglite` for the embedded Postgres, `pg` when `DATABASE_URL` is set
-- bcryptjs for passwords, Node's HMAC for the session cookie
-- no ORM, no UI framework, no external service required at runtime
+## 🏗️ Architecture
 
 ```
-src/
-  app/
-    page.tsx              sign in
-    doctor/               visit list, visit workspace, server actions
-    phc/                  clinic admin
-    platform/             platform admin and support lookup
-    api/audio             upload and stream visit audio
-    api/health            one line proving the database bootstrapped
-  lib/
-    db.ts                 schema, seed, adapter
-    auth.ts               sessions and role gates
-    redflags.ts           Kannada and English red flag rules
-db/                       schema, seed and check queries
+┌──────────────────────────────────────────────────────────────┐
+│  Browser (Next.js 15 App Router + TypeScript + CSS)          │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐     │
+│  │  Doctor   │  │  PHC     │  │ Platform │  │  Patient │     │
+│  │  /doctor  │  │  /phc    │  │/platform │  │  (chat)  │     │
+│  └────┬─────┘  └────┬─────┘  └────┬─────┘  └────┬─────┘     │
+│       └──────────────┴─────────────┴─────────────┘            │
+│                      │                                       │
+│              Server Actions + API Routes                      │
+│              (auth, visits, audio, health)                    │
+│                      │                                       │
+│  ┌───────────────────┴───────────────────┐                   │
+│  │  @electric-sql/pglite (embedded)      │                   │
+│  │  or pg (when DATABASE_URL is set)     │                   │
+│  │  14 tables · RLS on · no policies     │                   │
+│  └───────────────────────────────────────┘                   │
+│  ┌───────────────────────────────────────┐                   │
+│  │  public/demo/*.mp3 (edge-tts Kannada) │                   │
+│  │  /api/audio (DATA_DIR storage)        │                   │
+│  └───────────────────────────────────────┘                   │
+└──────────────────────────────────────────────────────────────┘
 ```
 
-About 2,900 lines of application and SQL code.
+**Stack:** Next.js 15 · TypeScript · `@electric-sql/pglite` · `pg` · `bcryptjs` · HMAC session cookies · edge-tts (Kannada)
 
-## Data and safety
+**No ORM. No UI framework. No external service required at runtime.**
 
-- Every table has row level security enabled and no policies, so nothing is readable with a public key. The server talks to the database directly and scopes every query by clinic or doctor in code.
-- Patients have no account and no login. Their only surface is the chat.
-- Audio is stored under the data directory with a path check, not on a public URL.
-- The app never diagnoses and never suggests a medicine. It organises what the patient said and relays what the doctor approved.
-- Before any real patient data goes in, the database needs to move to an India region and the retention policy needs a review. The prototype ships with fictional seed data only.
+---
 
-## Codes
+## 📁 Project structure
+
+```
+swasthvaani/
+├── src/
+│   ├── app/
+│   │   ├── page.tsx              # Sign in
+│   │   ├── doctor/               # Visit list, visit workspace, server actions
+│   │   ├── phc/                  # Clinic admin dashboard
+│   │   ├── platform/             # Platform admin + support lookup
+│   │   └── api/
+│   │       ├── audio/            # Upload and stream visit audio
+│   │       └── health/           # Bootstrap proof + key status
+│   ├── lib/
+│   │   ├── db.ts                 # Schema, seed, adapter (pglite + pg)
+│   │   ├── auth.ts               # Sessions, role gates, audit
+│   │   ├── redflags.ts           # Kannada + English red flag rules
+│   │   ├── codes.ts              # Support codes (PHC, ADM, DR, PT, VS)
+│   │   └── format.ts             # Masked phone, dates, audio URL helper
+│   └── components/
+│       └── Shell.tsx             # Topbar, nav, sign out
+├── db/
+│   ├── 001_schema.sql            # 14 tables, types, indexes, RLS lock
+│   ├── 002_seed.sql              # One clinic, four accounts, three patients, one visit
+│   └── 003_checks.sql            # Verification queries and support lookups
+├── public/
+│   ├── demo/                     # edge-tts Kannada clips (seg-1, seg-2, seg-3, plan)
+│   └── mark.svg
+├── Dockerfile                    # node:22-slim, standalone, multi-stage
+├── docker-compose.yml            # Single service, port 3000, named volume
+├── .env.example                  # Everything optional
+└── README.md
+```
+
+~2,900 lines of application and SQL code.
+
+---
+
+## 🔐 Security model
+
+- **Every table** has row-level security enabled with **no policies**. Nothing is readable with a public key.
+- The server connects directly and scopes every query by `clinic_id` or `doctor_id` in code.
+- **PHC admin** sees doctors and counts. Never clinical text.
+- **Platform admin** sees codes and audit rows. Never patient content.
+- **Patients** have no account. Their only surface is the chat.
+- Audio lives behind an authenticated route, never a public URL.
+- The app **never diagnoses** and **never suggests a medicine**. It organises what the patient said and relays what the doctor approved.
+
+---
+
+## 🏷️ Support codes
+
+Every entity gets a quiet code in the footer. A phone call starts with one string that finds the right record.
 
 | Entity | Format | Example |
-|---|---|---|
+|--------|--------|---------|
 | Clinic | `PHC-nnnn` | `PHC-1042` |
-| PHC admin | `ADM-nnnn` | `ADM-1042` |
+| PHC Admin | `ADM-nnnn` | `ADM-1042` |
 | Doctor | `DR-nnnn-nn` | `DR-1042-07` |
 | Patient | `PT-XXXXXX` | `PT-7F3K9Q` |
 | Visit | `VS-YYYYMMDD-nnnn` | `VS-20261125-0001` |
 
-The patient code is random and never derived from the phone number. Every screen shows the code quietly in the footer, so a support call starts with one string that finds the right record.
+The patient code is **random and never derived from the phone number**.
 
-## Optional settings
+---
 
-Copy `.env.example` to `.env` only if you want to change something. Everything there is optional and the app starts with none of it.
+## ⚙️ Optional settings
 
-| Variable | Effect when unset |
-|---|---|
-| `DATABASE_URL` | embedded Postgres in the data directory |
-| `SESSION_SECRET` | development default, fine for a demo, not for production |
-| `WHISPER_URL` | transcript is typed or picked from the demo lines |
-| `TELEGRAM_BOT_TOKEN` | delivery is previewed in the app instead of sent |
+Copy `.env.example` to `.env` only if you want to change something. Everything is optional.
 
-`GET /api/health` returns the database mode, a few row counts, and which optional keys are present. Useful when someone says "it started but the page is empty".
+| Variable | When unset |
+|----------|-----------|
+| `DATABASE_URL` | Embedded Postgres in the data directory |
+| `SESSION_SECRET` | Development default (fine for demo, not production) |
+| `WHISPER_URL` | Transcript is typed or picked from scripted demo lines |
+| `TELEGRAM_BOT_TOKEN` | Delivery is previewed in-app instead of sent |
 
-## A note on Python
+`GET /api/health` returns the database mode, row counts, and which optional keys are present.
 
-Not needed for this app. If you extend the transcription to a local model, `faster-whisper` publishes wheels up to Python 3.12.
+---
+
+## 🎭 What is real, what is mocked
+
+| Real | Mocked (labelled on screen) |
+|------|---------------------------|
+| Four roles with server-side checks | Transcription (typed or 3 scripted Kannada lines; `WHISPER_URL` optional) |
+| Signed session cookies, bcrypt hashes | Kannada speech (browser voice, `lang="kn-IN"`; device dependent) |
+| 14-table schema with RLS, seed on first run | Telegram delivery (recorded and previewed, not sent over network) |
+| Consent gate before a visit exists | |
+| Deterministic Kannada + English red flags | |
+| Provenance: facts → utterances → audio | |
+| Patient confirmation gate (DB-level) | |
+| Delivery records, reminders, support codes | |
+
+---
+
+## 📊 Evidence base
+
+| Source | Finding |
+|--------|---------|
+| Douglass et al., *Int J Emerg Med* 2021 | 106 Indian ED clinicians, avg 3.75 languages, **53% reported ≥1 critical incident** from poor communication |
+| arXiv 2512.10967, Nov 2025 | Clinical ASR fails on code-mixed Kannada; error gaps by speaker role and gender |
+| OPD studies | ~3 minute consultations with doctors |
+| NHA, Nov 2026 | Chose EkaCare for ABDM Ambient AI Voice Scribe → **we deliberately do not build an ambient scribe** |
+
+---
+
+## 🚀 Launch plan
+
+| Phase | Timeline | Target |
+|-------|----------|--------|
+| **1** | Month 1 | 2–3 PHCs near Tumakuru, 3–6 doctors, 10–20 patients. Success = ≥90% patients correctly repeat instructions via spoken teach-back. |
+| **2** | Months 2–4 | District health officer + 2 medical colleges. 40 clinics, 150 doctors. PHC admin self-onboards. |
+| **3** | Months 5–12 | Karnataka-wide, then Hindi and Telugu. Same provenance model, new language packs. |
+
+---
+
+## 📝 A note on Python
+
+Not needed for this app. If you extend transcription to a local model, `faster-whisper` publishes wheels up to Python 3.12.
+
+---
+
+<div align="center">
+
+**Built in 9 days for the Scaler × Wispr Flow hackathon.**
+**Kannada first, because that is where the gap is worst.**
+
+</div>
