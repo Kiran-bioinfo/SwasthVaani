@@ -1,0 +1,13 @@
+In case SwasthVaani works, those who will get the first benefits include elderly individuals, patients with low literacy levels, and Kannada speaking patients who find it hard to articulate their symptoms or read written medical directions. These patients also include doctors who cannot speak the language of their patients and families that have been translating thus far.
+
+First, we will undertake an MVP pilot for a period of one month using 2-3 rural primary health centers in Karnataka. 10-20 patients and 3-6 doctors are expected to utilize the technology. We are maintaining the size of the first group small so as to ensure quality and safety.
+
+The key difference that lies for the patients is the fact that they will be able to describe their symptoms in their native Kannada tongue and also get a description in Kannada on how the treatment will proceed. Patients won’t have to depend just on guessing, nodding, checking the prescription, or translations from relatives. They will also be able to hear the WhatsApp voice note after leaving the clinic. The doctors will get a summary and not need to decipher the story of the patient.
+
+The success measures will be through three indicators namely the
+1.oral teach back test, 
+2.doctor correction forms, 
+3.patient feedback and consultation time. 
+The primary objective for the program will be that at least 90% of the patients participating will repeat the instructions orally.
+
+The danger here is that any mistake in voice recognition might lead to the creation of an incorrect medical summary. In order to minimize this danger, the doctor will go through the summary, while SwasthVaani will not make diagnoses or prescriptions on its own.

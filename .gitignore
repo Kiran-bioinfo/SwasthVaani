@@ -1,0 +1,23 @@
+node_modules/
+.next/
+data/
+.env
+.env.local
+.env*.local
+*.log
+.DS_Store
+Thumbs.db
+
+# local audio and generated media never go in git
+storage/
+media/
+*.wav
+*.mp3
+*.ogg
+*.opus
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/

@@ -1,0 +1,18 @@
+𝗦𝘄𝗮𝘀𝘁𝗵𝗩𝗮𝗮𝗻𝗶 𝘂𝘀𝗲𝗿 𝗮𝗻𝗱 𝘁𝗵𝗲𝗶𝗿 𝗹𝗮𝗻𝗴𝘂𝗮𝗴𝗲𝘀:The primary patient user is 𝗝𝗮𝘆𝗮𝗺𝗺𝗮 (𝟲𝟭), a non-literate rural patient from a nearby village of Tumakuru using rural 𝗞𝗮𝗻𝗻𝗮𝗱𝗮 and common English medical terms such as "fever," "sugar," "BP," and "tablet." She is aware of medicines only based on color of strips and uses voice calls and voice memos of 𝗪𝗵𝗮𝘁𝘀𝗔𝗽𝗽, unable to fill health forms which are in text. The 𝗰𝗹𝗶𝗻𝗶𝗰𝗮𝗹 𝘂𝘀𝗲𝗿 𝗶𝘀 𝗮 𝟮𝟵-𝘆𝗲𝗮𝗿-𝗼𝗹𝗱 𝗠𝗕𝗕𝗦 𝗱𝗼𝗰𝘁𝗼𝗿 from North India stationed in a Primary Health Center of Karnataka who knows 𝗘𝗻𝗴𝗹𝗶𝘀𝗵, 𝗛𝗶𝗻𝗱𝗶 with 45-55 patients a day in 3-4 minutes consultation. This tool helps in overcoming language barrier existing between the patient and doctor where translation of local words to English drop-down menus creates misunderstandings.
+
+𝗦𝘁𝗲𝗽𝘀 𝗶𝗻 𝘃𝗼𝗶𝗰𝗲 𝗳𝗹𝗼𝘄: 
+  1. Doctor starts the portrait 𝘄𝗲𝗯 𝗮𝗽𝗽𝗹𝗶𝗰𝗮𝘁𝗶𝗼𝗻, provides the 𝗻𝗮𝗺𝗲 and 𝗺𝗼𝗯𝗶𝗹𝗲 𝗻𝘂𝗺𝗯𝗲𝗿 of the patient and clicks on 'Start visit.' 
+  2. Then he shows his phone to the patient. Patient clicks on the 𝗺𝗶𝗰 𝗶𝗰𝗼𝗻 and utters his/her grievances in natural language in the rural Kannada (e.g., *ನನಗೆ ಹೊಟ್ಟೆ ನೋವು ಇದೆ, ಮೂರು ದಿನ ಆಯಿತು*). 
+  3. The doctor hears the patient utter her grievances in her way. App analyzes the speech and 𝗽𝗿𝗼𝘃𝗶𝗱𝗲𝘀 𝘀𝘁𝗿𝘂𝗰𝘁𝘂𝗿𝗲𝗱 𝗼𝘂𝘁𝗽𝘂𝘁 in the form of 𝗯𝘂𝗹𝗹𝗲𝘁𝘀 𝗶𝗻𝗰𝗹𝘂𝗱𝗶𝗻𝗴 𝗰𝗼𝗺𝗽𝗹𝗮𝗶𝗻, 𝗱𝘂𝗿𝗮𝘁𝗶𝗼𝗻, 𝘀𝗲𝘃𝗲𝗿𝗶𝘁𝘆, 𝘀𝘆𝗺𝗽𝘁𝗼𝗺𝘀, 𝗺𝗲𝗱𝗶𝗰𝗶𝗻𝗲 she is using and 𝗮𝗹𝗹𝗲𝗿𝗴𝗶𝗲𝘀, 𝗸𝗲𝗲𝗽𝗶𝗻𝗴 𝘁𝗵𝗲 𝘀𝗽𝗼𝗸𝗲𝗻 𝗺𝗲𝗱𝗶𝗰𝗮𝗹 𝘁𝗲𝗿𝗺𝗶𝗻𝗼𝗹𝗼𝗴𝘆 of the patient in 𝗘𝗻𝗴𝗹𝗶𝘀𝗵. 
+  4. In case there is some crucial information missing, the app poses 𝗳𝗼𝗹𝗹𝗼𝘄-𝘂𝗽 𝗾𝘂𝗲𝘀𝘁𝗶𝗼𝗻𝘀, one by one, using both Kannada language and large visual text, accepting either voice or touch responses. 
+  5. Next, the doctor shares his 𝗰𝗹𝗶𝗻𝗶𝗰𝗮𝗹 𝗮𝗱𝘃𝗶𝗰𝗲 in 𝗘𝗻𝗴𝗹𝗶𝘀𝗵, 𝗛𝗶𝗻𝗱𝗶. The system translates the advice and responds to the patient in simple 𝗞𝗮𝗻𝗻𝗮𝗱𝗮 language, seeking a voice or button confirmation from the patient. 
+  6. Once the confirmation is obtained, the app prepares the 𝗪𝗵𝗮𝘁𝘀𝗔𝗽𝗽 delivery package which includes a slow-spoken Kannada audio note, visual pictogram card, and Kannada written note for the family member.
+
+𝗪𝗵𝗮𝘁 𝗱𝗼𝗲𝘀 𝘁𝗵𝗲 𝗽𝗿𝗼𝗱𝘂𝗰𝘁 𝘀𝗽𝗲𝗮𝗸 𝗼𝗿 𝗱𝗶𝘀𝗽𝗹𝗮𝘆 𝗯𝗮𝗰𝗸: 
+  • In the device of the 𝗱𝗼𝗰𝘁𝗼𝗿, the product displays a concise 𝗘𝗻𝗴𝗹𝗶𝘀𝗵 𝗹𝗮𝗻𝗴𝘂𝗮𝗴𝗲 𝗰𝗹𝗶𝗻𝗶𝗰𝗮𝗹 𝗯𝗿𝗶𝗲𝗳𝗶𝗻𝗴 in which all 𝗯𝘂𝗹𝗹𝗲𝘁 𝘀𝘂𝗺𝗺𝗮𝗿𝗶𝗲𝘀 come with an interactive 𝗮𝘂𝗱𝗶𝗼 𝗽𝗹𝗮𝘆𝗲𝗿 𝗯𝘂𝘁𝘁𝗼𝗻 through which one can 𝗽𝗹𝗮𝘆𝗯𝗮𝗰𝗸 the 𝗿𝗲𝗰𝗼𝗿𝗱𝗲𝗱 𝘃𝗼𝗶𝗰𝗲 𝗰𝗹𝗶𝗽. 
+  • For the 𝗽𝗮𝘁𝗶𝗲𝗻𝘁, the app gives feedback in form of clear Kannada language sentences. On the screen, there are also some easy-to-understand user interface components in form of two visual buttons of "yes" and "no". Furthermore, there is a side panel that mimics 𝗪𝗵𝗮𝘁𝘀𝗔𝗽𝗽 display and displays both pictogram guidance card and the audio clip that would go to the patient’s phone.
+
+𝗡𝗼𝗶𝘀𝗲, 𝗮𝗰𝗰𝗲𝗻𝘁, 𝗺𝗶𝘅𝗶𝗻𝗴 𝗼𝗳 𝗹𝗮𝗻𝗴𝘂𝗮𝗴𝗲𝘀, 𝗮𝗻𝗱 𝗺𝗶𝘀𝘂𝗻𝗱𝗲𝗿𝘀𝘁𝗮𝗻𝗱𝗶𝗻𝗴 𝗼𝗳 𝘁𝗵𝗲 𝗶𝗻𝗽𝘂𝘁: 
+  • In noisy conditions, when the speech recognition is not sure of the answer, instead of guessing, the program will say *"ಕ್ಷಮಿಸಿ, ಮತ್ತೆ ಹೇಳಿ"* no more than twice and will begin to ask simple yes-no questions via buttons. Mixing of Kannada and English speech will be recognized without any translation errors. 
+  • The medical information will be spoken aloud to the patient in case of drug names, allergies, and duration of symptoms. Each piece of the medical information should be confirmed by the patient in order to save the data. 
+  • With a silence of 8 seconds, the notification will appear only once with two huge buttons on its sides. Red flag symptoms like chest pains, difficulty breathing, syncope, blood or fever will show the red flag on the doctor's screen even in spite of the speech recognition quality, reminding the patient to see a doctor in Kannada.

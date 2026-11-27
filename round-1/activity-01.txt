@@ -1,0 +1,15 @@
+1. The problem in semi-urban and rural healthcare facilities across India, patients who speak the local language struggle to communicate their symptoms to the doctor or comprehend a written prescriptions and a diagnostic instruction. These language barriers during the medical consultations often lead to misdiagnosis, patient anxiety.
+
+2. Who is affected by it ? Where does it occur and how often?
+The problem mainly impacts those patients who had a poor literacy level, as well as the older people, in primary health centers and government hospitals all around rural India. Each time they have contact with a doctor, including scheduling an appointment and receiving instruction about dosage 
+
+3. voice-first product SwasthVaani: real-time multilingual medical voice assistant for clinical settings.
+User voice command:
+ Patient taps the button and uses their local language to say something like 
+"ನನಗೆ ಹೊಟ್ಟೆ ನೋವು ಇದೆ."
+Steps to follow:
+1. The assistant converts the user’s local language speech to a medical summary displayed on physical screens of the doctor.
+2. The doctor chooses the prescription action or provides the instruction in their local language.
+3. The product answers the patient in their precise local language with an oral instruction.
+
+finally why be with voice? Communication through voice is important because speaking and listening are the only forms of communication available to individuals who do not understand reading or can use the multiple steps required to utilize a touchscreen phone. In cases where voice is the dominant form of communication, there is no requirement for literary skills, making healthcare instantly accessible
