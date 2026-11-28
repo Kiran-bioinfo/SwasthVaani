@@ -535,7 +535,7 @@ export default function VisitWorkspace({
         </div>
 
         {/* ---------------- preview ---------------- */}
-        <div className="stack" style={{ gap: 12 }}>
+        <div className="stack preview-sticky" style={{ gap: 12 }}>
           <div className="row-between">
             <div className="eyebrow">What reaches her phone</div>
             <span className={`chip ${delivery ? "chip-green" : ""}`}>

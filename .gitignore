@@ -7,6 +7,7 @@ data/
 *.log
 .DS_Store
 Thumbs.db
+*.tsbuildinfo
 
 # local audio and generated media never go in git
 storage/
@@ -16,18 +17,23 @@ media/
 *.ogg
 *.opus
 
+# ...except the demo clips, which ship with the repo so a fresh clone can
+# replay the seeded visit without regenerating audio
+!public/demo/*.mp3
+
 # python
 __pycache__/
 *.pyc
 .venv/
 venv/
 
-# planning docs (not for submission)
-docs/
-pitch/
-
 # hackathon submission materials and planning docs (private, not for the public repo)
 pitch/
+docs/
 round-1/
 scripts/
 .vscode/
+
+# internal review artefacts
+*_report.md
+docker-compose-docs.md

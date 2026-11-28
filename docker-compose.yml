@@ -8,6 +8,18 @@ services:
     volumes:
       - swasthvaani-data:/data
     restart: unless-stopped
+    develop:
+      watch:
+        - action: rebuild
+          path: ./src
+        - action: rebuild
+          path: ./public
+        - action: rebuild
+          path: ./db
+        - action: rebuild
+          path: ./package.json
+        - action: rebuild
+          path: ./next.config.ts
 
 volumes:
   swasthvaani-data:

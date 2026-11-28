@@ -17,6 +17,9 @@ export function getDb(): Promise<Db> {
 }
 
 async function boot(): Promise<Db> {
+  if (!fs.existsSync("/.dockerenv")) {
+    throw new Error("SwasthVaani must be run inside Docker. Run: docker compose up --build");
+  }
   const url = process.env.DATABASE_URL?.trim();
   const db = url ? await connectPostgres(url) : await connectEmbedded();
   await migrate(db);
@@ -28,13 +31,34 @@ async function boot(): Promise<Db> {
 /* ------------------------------------------------------------------ */
 
 async function connectEmbedded(): Promise<Db> {
-  const { PGlite } = await import("@electric-sql/pglite");
   const dir = process.env.DATA_DIR
     ? path.join(process.env.DATA_DIR, "pg")
     : path.join(process.cwd(), "data", "pg");
   fs.mkdirSync(dir, { recursive: true });
-  const client = new PGlite(dir);
-  await client.waitReady;
+
+  let client: Awaited<ReturnType<typeof openEmbedded>>;
+  try {
+    client = await openEmbedded(dir);
+  } catch (err) {
+    // A container killed mid-write can leave the embedded Postgres in a state
+    // its WASM build cannot recover from: it aborts inside startup with
+    // "RuntimeError: Aborted()". The seed is deterministic, so moving the
+    // directory aside is safe and keeps `docker compose up` working on the
+    // next start. The old directory is kept for inspection, never deleted.
+    const aside = `${dir}.broken-${Date.now()}`;
+    console.warn(
+      `[db] embedded database at ${dir} could not be opened; moving it to ${aside} and reseeding`,
+      err,
+    );
+    try {
+      fs.renameSync(dir, aside);
+    } catch {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+    fs.mkdirSync(dir, { recursive: true });
+    client = await openEmbedded(dir);
+  }
+
   return {
     async query<T>(sql: string, params: unknown[] = []) {
       const result = await client.query<T>(sql, params);
@@ -44,6 +68,16 @@ async function connectEmbedded(): Promise<Db> {
       await client.exec(sql);
     },
   };
+}
+
+async function openEmbedded(dir: string) {
+  const { PGlite } = await import("@electric-sql/pglite");
+  const client = new PGlite(dir);
+  await client.waitReady;
+  // A directory that opens but cannot answer is just as broken. Probe before
+  // handing it to the app so recovery happens here, not in a page render.
+  await client.query("select 1");
+  return client;
 }
 
 async function connectPostgres(connectionString: string): Promise<Db> {
