@@ -30,7 +30,7 @@ docker compose up --build
 >
 > For a stage demo where the very first recording must be instant, bake them once: `docker compose build --build-arg BAKE_MODELS=1 asr`.
 
-Open **http://localhost:3000**. The app is designed to run in Docker and exits outside Docker. It starts with no required API keys, no `.env` file, and no billing account. Optional `DATABASE_URL` can point to an external Postgres (experimental; see risks/operational notes). Kannada speech-to-text and Kannada-to-English translation run in the local `asr` service that Compose starts beside the app (faster-whisper + NLLB-200, CPU only, no API key); `WHISPER_URL` already points at it. Telegram sending is still preview-only: `TELEGRAM_BOT_TOKEN` is a health-check flag and no message leaves the machine.
+Open **http://localhost:3000**. The app is designed to run in Docker Compose, and also starts outside Docker with an embedded database for local development. It starts with no required API keys, no `.env` file, and no billing account. Optional `DATABASE_URL` can point to an external Postgres (experimental; see risks/operational notes). Kannada speech-to-text and Kannada-to-English translation run in the local `asr` service that Compose starts beside the app (faster-whisper + NLLB-200, CPU only, no API key); `WHISPER_URL` already points at it. Telegram sending is still preview-only: `TELEGRAM_BOT_TOKEN` is a health-check flag and no message leaves the machine.
 
 The app seeds itself with one clinic, four staff accounts, three patients, and one finished visit. The sign-in form is prefilled with `dr.arjun` / `swasth123`; other demo account names are shown as non-interactive chips.
 
