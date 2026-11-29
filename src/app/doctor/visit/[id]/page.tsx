@@ -1,9 +1,36 @@
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import { requireStaff } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { isValidUuid } from "@/lib/audio-path";
 import Shell from "@/components/Shell";
 import VisitWorkspace from "./VisitWorkspace";
+
+async function resolveVisitId(param: string, doctorId: string) {
+  const db = await getDb();
+  if (isValidUuid(param)) return param;
+  const code = String(param).toUpperCase();
+  const [row] = await db.query<{ id: string }>(
+    `select id from visits where code = $1 and doctor_id = $2`,
+    [code, doctorId],
+  );
+  return row?.id ?? null;
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const doctor = await requireStaff("doctor").catch(() => null);
+  const { id } = await params;
+  if (!doctor) return { title: "Visit" };
+  const visitId = await resolveVisitId(id, doctor.id);
+  if (!visitId) return { title: "Visit" };
+  const db = await getDb();
+  const [row] = await db.query<{ code: string }>(`select code from visits where id = $1 and doctor_id = $2`, [visitId, doctor.id]);
+  return { title: row?.code ? `Visit ${row.code}` : "Visit" };
+}
 
 export default async function VisitPage({
   params,
@@ -14,7 +41,8 @@ export default async function VisitPage({
 }) {
   const doctor = await requireStaff("doctor");
   const { id } = await params;
-  if (!isValidUuid(id)) notFound();
+  const visitId = await resolveVisitId(id, doctor.id);
+  if (!visitId) notFound();
   const { sent } = await searchParams;
   const db = await getDb();
 
@@ -30,7 +58,7 @@ export default async function VisitPage({
      join patients p on p.id = v.patient_id
      join clinics c on c.id = v.clinic_id
      where v.id = $1 and v.doctor_id = $2`,
-    [id, doctor.id],
+    [visitId, doctor.id],
   );
   if (!visit) notFound();
 
@@ -41,7 +69,7 @@ export default async function VisitPage({
   }>(
     `select id, seq, speaker, kind, transcript_original, transcript_en, confidence, audio_path
      from utterances where visit_id = $1 order by seq`,
-    [id],
+    [visitId],
   );
 
   const facts = await db.query<{
@@ -53,7 +81,7 @@ export default async function VisitPage({
     `select id, label, value, source, confidence, doctor_edited, is_red_flag, utterance_id,
             amended_of, amended_at::text, amended_by, amendment_reason, acknowledged_at::text, acknowledged_by, resolved_at::text
      from facts where visit_id = $1 and amended_at is null order by is_red_flag desc, created_at`,
-    [id],
+    [visitId],
   );
 
   const questions = await db.query<{
@@ -61,7 +89,7 @@ export default async function VisitPage({
   }>(
     `select id, seq, question_kn, question_en, answer_yes_no
      from followup_questions where visit_id = $1 order by seq`,
-    [id],
+    [visitId],
   );
 
   const [plan] = await db.query<{
@@ -70,12 +98,12 @@ export default async function VisitPage({
   }>(
     `select advice_en, advice_kn, warning_signs_kn, medicines, recheck_days, confirmed_by_patient
      from care_plans where visit_id = $1`,
-    [id],
+    [visitId],
   );
 
   const [delivery] = await db.query<{ status: string; sent_at: string | null }>(
     `select status, sent_at::text from deliveries where visit_id = $1 order by sent_at desc nulls last limit 1`,
-    [id],
+    [visitId],
   );
 
   return (

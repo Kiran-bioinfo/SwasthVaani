@@ -37,3 +37,10 @@ scripts/
 # internal review artefacts
 *_report.md
 docker-compose-docs.md
+
+# local assistant/scratch docs
+AGENTS.md
+COMPLETED_WORK_SUMMARY.md
+FINAL_SUMMARY.md
+HOW_TO_RUN.md
+RESPONSE_SUMMARY.md

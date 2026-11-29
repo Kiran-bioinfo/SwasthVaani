@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import PageFoot from "@/components/PageFoot";
 import {
   addFact,
   addSegment,
@@ -333,7 +334,7 @@ export default function VisitWorkspace({
       {/* ---------------- header ---------------- */}
       <div className="card visit-header" style={{ marginBottom: 20 }}>
         <div className="card-body">
-          <div className="row-between" style={{ alignItems: "flex-start" }}>
+          <div className="row-between" style={{ alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
             <div>
               <div className="eyebrow">{visit.clinic_name} · {visit.clinic_code}</div>
               <h1 style={{ marginTop: 6 }}>{visit.patient_name}</h1>
@@ -373,6 +374,12 @@ export default function VisitWorkspace({
             </p>
           </div>
           <div className="row" style={{ gap: 6, flexShrink: 0 }}>
+            {/* Show blocking message if any red flag is unacknowledged */}
+            {flags.some((f) => !f.acknowledged_at) && (
+              <span className="chip chip-red" style={{ marginRight: 4 }}>
+                Acknowledge red flags first
+              </span>
+            )}
             {flags.some((f) => !f.acknowledged_at) ? (
               <button
                 className="btn btn-sm"
@@ -462,18 +469,18 @@ export default function VisitWorkspace({
                   {utterances.map((u) => (
                     <div key={u.id} className="segment">
                       <div className="row-between" style={{ marginBottom: 6 }}>
-                        <div className="row" style={{ gap: 6 }}>
+                        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                           <span className="chip">{u.seq}</span>
                           <span className="tiny muted">{u.kind}</span>
                           {u.confidence !== null && u.confidence < 0.85 ? (
                             <span className="chip chip-saffron">low confidence, check this</span>
                           ) : null}
                         </div>
-                        <div className="row" style={{ gap: 6, alignItems: "center" }}>
+                        <div className="row" style={{ gap: 6, alignItems: "center", minWidth: 0 }}>
                           {u.audio_path ? (
-                            <audio controls preload="none" src={audioUrl(u.audio_path)} style={{ height: 28 }} />
+                            <audio controls preload="none" src={audioUrl(u.audio_path)} />
                           ) : (
-                            <span className="tiny muted">no audio kept</span>
+                            <span className="tiny muted" style={{ whiteSpace: "nowrap" }}>no audio in demo</span>
                           )}
                           {canEditCarePlan(visit.status) ? (
                             <button
@@ -596,16 +603,18 @@ export default function VisitWorkspace({
                   <textarea id="en" value={en} onChange={(e) => setEn(e.target.value)} placeholder="I have stomach pain" />
                 </div>
 
-                <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                  <span className="tiny muted">Demo script:</span>
+                <div className="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                  <span className="chip">demo</span>
+                  <span className="tiny muted">Load sample lines</span>
                   {DEMO_LINES.map((line, i) => (
                     <button
                       key={i}
                       type="button"
-                      className="btn btn-sm"
+                      className="btn btn-ghost btn-sm"
+                      style={{ padding: "2px 8px", fontSize: 11.5 }}
                       onClick={() => { setAudioWarning(null); setKn(line.kn); setEn(line.en); }}
                     >
-                      line {i + 1}
+                      {i + 1}
                     </button>
                   ))}
                 </div>
@@ -1001,6 +1010,7 @@ export default function VisitWorkspace({
         </div>
         ) : null}
       </div>
+      <PageFoot />
     </main>
   );
 }

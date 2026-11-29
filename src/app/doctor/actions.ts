@@ -59,7 +59,7 @@ export async function createVisit(formData: FormData) {
   }
 
   const outcome = await db.tx<
-    { ok: true; visitId: string } | { ok: false; error: string }
+    { ok: true; visitId: string; visitCode: string } | { ok: false; error: string }
   >(async (tx) => {
     let patient = patientId;
 
@@ -157,13 +157,13 @@ export async function createVisit(formData: FormData) {
       [doctor.id, doctor.role, clinicId, visit.id],
     );
 
-    return { ok: true, visitId: visit.id };
+    return { ok: true, visitId: visit.id, visitCode: visit.code };
   });
 
   if (!outcome.ok) {
     redirect("/doctor?error=" + encodeURIComponent(outcome.error));
   }
-  redirect(`/doctor/visit/${outcome.visitId}`);
+  redirect(`/doctor/visit/${outcome.visitCode}`);
 }
 
 async function translateViaSidecar(text: string, source: "kn" | "en", target: "kn" | "en"): Promise<string> {
@@ -673,15 +673,23 @@ export async function approveAndSend(visitId: string) {
       `select confirmed_by_patient, advice_kn from care_plans where visit_id = $1`,
       [visitId],
     );
-    if (!canSendCarePlan(plan)) return { sent: false as const };
+    if (!canSendCarePlan(plan)) return { sent: false as const, visitCode: visit.code };
+
+    // SAFETY: Block send if any red flag is unacknowledged
+    const [openFlags] = await tx.query<{ count: string }>(
+      `select count(*) as count from facts where visit_id = $1 and is_red_flag = true and amended_at is null and acknowledged_at is null`,
+      [visitId],
+    );
+    const openFlagCount = parseInt(openFlags?.count || "0", 10);
+    if (openFlagCount > 0) return { sent: false as const, reason: "Unacknowledged red flags present", visitCode: visit.code };
 
     const updated = await tx.query<{ id: string }>(
       `update visits set status = 'sent', approved_at = now(), sent_at = now()
-       where id = $1 and doctor_id = $2 and status <> 'sent'
-       returning id`,
+     where id = $1 and doctor_id = $2 and status <> 'sent'
+     returning id`,
       [visitId, doctor.id],
     );
-    if (updated.length === 0) return { sent: false as const };
+    if (updated.length === 0) return { sent: false as const, visitCode: visit.code };
 
     await tx.query(
       `insert into deliveries (visit_id, channel, status, text_kn, sent_at)
@@ -703,13 +711,16 @@ export async function approveAndSend(visitId: string) {
       [doctor.id, doctor.role, doctor.clinic_id, visitId],
     );
 
-    return { sent: true as const };
+    return { sent: true as const, visitCode: visit.code };
   });
 
-  revalidatePath(`/doctor/visit/${visitId}`);
+  const routeId = result.visitCode || visitId;
+  revalidatePath(`/doctor/visit/${routeId}`);
   if (result.sent) {
-    redirect(`/doctor/visit/${visitId}?sent=1`);
+    redirect(`/doctor/visit/${routeId}?sent=1`);
   }
+  revalidatePath("/doctor");
+  return result;
 }
 
 export async function updateInboxStatus(formData: FormData) {

@@ -19,7 +19,10 @@ export function getDb(): Promise<Db> {
 
 async function boot(): Promise<Db> {
   if (!fs.existsSync("/.dockerenv")) {
-    throw new Error("SwasthVaani must be run inside Docker. Run: docker compose up --build");
+    // Not running inside Docker: embedded PGlite for local development
+    const db = await connectEmbedded();
+    await migrate(db);
+    return db;
   }
   const url = process.env.DATABASE_URL?.trim();
   const db = url ? await connectPostgres(url) : await connectEmbedded();
@@ -308,6 +311,25 @@ async function seed(db: Db) {
   );
 
   await db.query(
+    `insert into inbound_messages (id, clinic_id, patient_id, visit_id, telegram_chat_id, body, status, danger_flag, handled_by, created_at)
+     values
+       ($1,$4,$5,$6,901001,'ಹೊಟ್ಟೆ ನೋವು ಕಡಿಮೆಯಾಗಿದೆ. ಮಾತ್ರೆ ತೆಗೆದುಕೊಂಡೆ.','new',false,null,now() - interval '18 minutes'),
+       ($2,$4,$5,$6,901001,'ನನ್ನ ತಲೆ ತುಂಬಾ ಸುತ್ತುತ್ತಿದೆ, ನಿಂತುಕೊಳ್ಳಲು ಆಗ್ತಿಲ್ಲ.','seen',true,$7,now() - interval '2 hours'),
+       ($3,$4,$8,$9,901002,'ಯಾವ ಸಮಯದಲ್ಲಿ ಮತ್ತೆ ಬರಬೇಕು?','closed',false,$7,now() - interval '1 day')`,
+    [
+      "eeeeeeee-0000-0000-0000-000000000001",
+      "eeeeeeee-0000-0000-0000-000000000002",
+      "eeeeeeee-0000-0000-0000-000000000003",
+      clinic,
+      PATIENTS[0].id,
+      "dddddddd-0000-0000-0000-000000000001",
+      PATIENTS[0].doctor,
+      PATIENTS[1].id,
+      "dddddddd-0000-0000-0000-000000000002",
+    ],
+  );
+
+  await db.query(
     `insert into audit_log (actor_id, actor_role, clinic_id, action, entity, entity_id, meta)
      values ($1,'doctor',$2,'visit.sent','visit',$3,$4::jsonb)`,
     [
@@ -324,4 +346,5 @@ export const DEMO = {
   doctorId: "bbbbbbbb-0000-0000-0000-000000000003",
   patientId: "cccccccc-0000-0000-0000-000000000001",
   visitId: "dddddddd-0000-0000-0000-000000000001",
+  visitCode: "VS-20261125-0001",
 };

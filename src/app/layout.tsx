@@ -22,7 +22,10 @@ const notoKannada = Noto_Sans_Kannada({
 });
 
 export const metadata: Metadata = {
-  title: "SwasthVaani",
+  title: {
+    default: "SwasthVaani",
+    template: "%s · SwasthVaani",
+  },
   description: "A voice-first clinic tool for Kannada-speaking patients.",
 };
 

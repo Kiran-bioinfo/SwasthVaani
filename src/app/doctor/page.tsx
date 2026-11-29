@@ -1,7 +1,12 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { requireStaff } from "@/lib/auth";
+
+export const metadata: Metadata = { title: "Today" };
 import { getDb, DEMO } from "@/lib/db";
 import Shell from "@/components/Shell";
+import PageHeader from "@/components/PageHeader";
+import PageFoot from "@/components/PageFoot";
 import { hhmm } from "@/lib/format";
 import { createVisit } from "./actions";
 
@@ -46,39 +51,50 @@ export default async function DoctorHome({
 
   const open = visits.filter((v) => ["recording", "review", "awaiting_confirm"].includes(v.status));
   const sent = visits.filter((v) => v.status === "sent");
+  const openFlags = open.filter((v) => v.flags > 0).length;
 
   return (
-    <Shell staff={doctor} nav={[{ href: "/doctor", label: "Today" }, { href: "/doctor/inbox", label: "Inbox" }]}>
+    <Shell
+      staff={doctor}
+      active="/doctor"
+      nav={[{ href: "/doctor", label: "Today" }, { href: "/doctor/inbox", label: "Inbox" }]}
+    >
       <main className="page">
-        <div className="row-between" style={{ marginBottom: 22 }}>
-          <div>
-            <div className="eyebrow">Consultation desk</div>
-            <h1 style={{ marginTop: 4 }}>Today</h1>
-            <p className="small muted" style={{ marginTop: 4 }}>
+        <PageHeader
+          eyebrow="Consultation desk"
+          title="Today"
+          sub={
+            <>
               {open.length} open, {sent.length} sent. Every visit keeps the patient&apos;s own audio.
-            </p>
-          </div>
-          <Link href={`/doctor/visit/${DEMO.visitId}`} className="btn">
-            Open the seeded demo visit
-          </Link>
-        </div>
+            </>
+          }
+          aside={
+            <>
+              <span className="chip chip-teal">demo</span>
+              <Link href={`/doctor/visit/${DEMO.visitCode}`} className="btn btn-ghost btn-sm">
+                Open the seeded visit
+              </Link>
+            </>
+          }
+        />
 
         {error ? <div className="banner banner-saffron small" style={{ marginBottom: 18 }}>{error}</div> : null}
 
-        <div className="grid-3" style={{ marginBottom: 24 }}>
-          <div className="card card-pad">
-            <div className="eyebrow">Open visits</div>
-            <div className="serif-num" style={{ marginTop: 6 }}>{open.length}</div>
+        <div className="stats">
+          <div className="stat">
+            <div className="stat-label">Open visits</div>
+            <div className="stat-value">{open.length}</div>
+            <div className="stat-note">{open.length === 0 ? "nothing in progress" : "waiting on you"}</div>
           </div>
-          <div className="card card-pad">
-            <div className="eyebrow">Sent today</div>
-            <div className="serif-num" style={{ marginTop: 6 }}>{sent.length}</div>
+          <div className="stat">
+            <div className="stat-label">Sent today</div>
+            <div className="stat-value">{sent.length}</div>
+            <div className="stat-note">of {visits.length} visits</div>
           </div>
-          <div className="card card-pad">
-            <div className="eyebrow">Red flags open</div>
-            <div className="serif-num" style={{ marginTop: 6, color: open.some((v) => v.flags) ? "var(--red)" : undefined }}>
-              {open.filter((v) => v.flags > 0).length}
-            </div>
+          <div className={`stat${openFlags > 0 ? " is-red" : ""}`}>
+            <div className="stat-label">Red flags open</div>
+            <div className="stat-value">{openFlags}</div>
+            <div className="stat-note">{openFlags > 0 ? "acknowledge before sending" : "none waiting"}</div>
           </div>
         </div>
 
@@ -86,52 +102,64 @@ export default async function DoctorHome({
           <section className="card">
             <div className="card-head">
               <h2>Visits</h2>
-              <span className="spacer" style={{ flex: 1 }} />
+              <span style={{ flex: 1 }} />
               <span className="chip">{visits.length}</span>
             </div>
             {visits.length === 0 ? (
-              <div className="card-body">
-                <div className="empty">No visits yet. Start one on the right.</div>
+              <div className="empty">
+                <div className="empty-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+                    <path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Z" />
+                    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+                  </svg>
+                </div>
+                <div className="empty-title">No visits yet</div>
+                <div className="empty-line">
+                  Start one on the right. The patient speaks Kannada; the record keeps her voice and drafts the
+                  English notes beside it.
+                </div>
               </div>
             ) : (
-              <table>
-                <thead>
-                  <tr>
-                    <th>Patient</th>
-                    <th>Visit</th>
-                    <th>Started</th>
-                    <th>State</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {visits.map((v) => (
-                    <tr key={v.id}>
-                      <td>
-                        <div className="strong">{v.patient_name}</div>
-                        <div className="tiny mono muted">{v.patient_code}</div>
-                      </td>
-                      <td className="mono tiny">{v.code}</td>
-                      <td className="small">{hhmm(v.started_at)}</td>
-                      <td>
-                        {v.status === "sent" ? (
-                          <span className="chip chip-green">sent</span>
-                        ) : v.status === "awaiting_confirm" ? (
-                          <span className="chip chip-saffron">needs confirmation</span>
-                        ) : (
-                          <span className="chip chip-teal">{v.status}</span>
-                        )}
-                        {v.flags > 0 ? <span className="chip chip-red" style={{ marginLeft: 6 }}>red flag</span> : null}
-                      </td>
-                      <td style={{ textAlign: "right" }}>
-                        <Link href={`/doctor/visit/${v.id}`} className="btn btn-sm">
-                          Open
-                        </Link>
-                      </td>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Patient</th>
+                      <th>Visit</th>
+                      <th>Started</th>
+                      <th>State</th>
+                      <th />
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {visits.map((v) => (
+                      <tr key={v.id}>
+                        <td>
+                          <div className="strong">{v.patient_name}</div>
+                          <div className="tiny mono muted">{v.patient_code}</div>
+                        </td>
+                        <td className="mono tiny">{v.code}</td>
+                        <td className="small">{hhmm(v.started_at)}</td>
+                        <td>
+                          {v.status === "sent" ? (
+                            <span className="chip chip-green">sent</span>
+                          ) : v.status === "awaiting_confirm" ? (
+                            <span className="chip chip-saffron">needs confirmation</span>
+                          ) : (
+                            <span className="chip chip-teal">{v.status}</span>
+                          )}
+                          {v.flags > 0 ? <span className="chip chip-red" style={{ marginLeft: 6 }}>red flag</span> : null}
+                        </td>
+                        <td style={{ textAlign: "right" }}>
+                          <Link href={`/doctor/visit/${v.code}`} className="btn btn-sm">
+                            Open
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
 
@@ -143,13 +171,19 @@ export default async function DoctorHome({
               <div className="field">
                 <label htmlFor="patient_id">Existing patient</label>
                 <select id="patient_id" name="patient_id" defaultValue="">
-                  <option value="">New patient</option>
+                  <option value="">Choose a patient…</option>
                   {patients.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.full_name} ({p.code})
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div className="row" style={{ gap: 10 }}>
+                <span className="rule" style={{ flex: 1 }} />
+                <span className="tiny muted">or register someone new</span>
+                <span className="rule" style={{ flex: 1 }} />
               </div>
 
               <div className="field">
@@ -183,6 +217,8 @@ export default async function DoctorHome({
             </form>
           </section>
         </div>
+
+        <PageFoot />
       </main>
     </Shell>
   );

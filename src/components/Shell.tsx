@@ -11,33 +11,45 @@ const ROLE_LABEL: Record<string, string> = {
 export default function Shell({
   staff,
   nav = [],
+  active,
   children,
 }: {
   staff: Staff;
   nav?: { href: string; label: string }[];
+  active?: string;
   children: React.ReactNode;
 }) {
   return (
     <>
       <header className="topbar">
         <Link href="/" className="brand">
-          <span className="brand-mark">ಸ</span>
+          <span className="brand-mark" aria-hidden="true">
+            ಸ
+          </span>
           <span className="brand-name">SwasthVaani</span>
         </Link>
 
-        <nav className="row" style={{ gap: 4, marginLeft: 18 }}>
-          {nav.map((item) => (
-            <Link key={item.href} href={item.href} className="btn btn-ghost btn-sm">
-              {item.label}
-            </Link>
-          ))}
+        <nav className="row" style={{ gap: 4, marginLeft: 18 }} aria-label="Sections">
+          {nav.map((item) => {
+            const isActive = item.href === active;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`btn btn-ghost btn-sm${isActive ? " is-active" : ""}`}
+                aria-current={isActive ? "page" : undefined}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
 
         <span className="spacer" />
 
         <div className="who">
-          <div className="small strong">{staff.full_name}</div>
-          <div className="tiny muted">
+          <div className="small strong who-name">{staff.full_name}</div>
+          <div className="tiny muted who-role">
             {ROLE_LABEL[staff.role]} · <span className="mono">{staff.code}</span>
           </div>
         </div>
