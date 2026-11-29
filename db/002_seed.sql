@@ -1,5 +1,7 @@
 -- SwasthVaani seed data
 -- Run after 001_schema.sql. Safe to re-run (it clears its own rows first).
+-- Note: src/lib/db.ts auto-seeds fresh databases in Node (bcryptjs); this file
+-- is the equivalent manual Postgres seed using pgcrypto.
 --
 -- Demo logins (change these before any real use):
 --   platform admin  admin      / swasth123
@@ -104,25 +106,25 @@ values (
   168
 );
 
-insert into utterances (id, visit_id, speaker, kind, seq, transcript_original, transcript_en, confidence, start_ms, end_ms)
+insert into utterances (id, visit_id, speaker, kind, seq, transcript_original, transcript_en, confidence, audio_path, start_ms, end_ms)
 values
   ('eeeeeeee-0000-0000-0000-000000000001', 'dddddddd-0000-0000-0000-000000000001',
    'patient', 'complaint', 1,
    'ನನಗೆ ಹೊಟ್ಟೆ ನೋವು ಇದೆ, ಮೂರು ದಿನ ಆಯಿತು. ತಿಂದ ಮೇಲೆ ಜಾಸ್ತಿ ಆಗುತ್ತೆ. ಸಕ್ಕರೆ ಟ್ಯಾಬ್ಲೆಟ್ ತಗೊಳ್ತಿದ್ದೀನಿ.',
    'I have stomach pain, it has been three days. It gets worse after eating. I am taking sugar tablets.',
-   0.920, 0, 11200),
+   0.920, 'demo/seg-1.mp3', 0, 11200),
 
   ('eeeeeeee-0000-0000-0000-000000000002', 'dddddddd-0000-0000-0000-000000000001',
    'patient', 'followup', 2,
    'ವಾಂತಿ ಆಗಿಲ್ಲ. ಜ್ವರ ಇಲ್ಲ.',
    'No vomiting. No fever.',
-   0.880, 12000, 15400),
+   0.880, 'demo/seg-2.mp3', 12000, 15400),
 
   ('eeeeeeee-0000-0000-0000-000000000003', 'dddddddd-0000-0000-0000-000000000001',
    'patient', 'confirmation', 3,
    'ಹೌದು, ಅರ್ಥ ಆಯಿತು.',
    'Yes, I understood.',
-   0.940, 40000, 42000);
+   0.940, 'demo/seg-3.mp3', 40000, 42000);
 
 insert into facts (visit_id, utterance_id, label, value, normalized_value, source, confidence, char_start, char_end)
 values

@@ -32,7 +32,7 @@ export default function LoginForm() {
       </button>
 
       <div className="row small muted" style={{ justifyContent: "space-between", marginTop: 2 }}>
-        <span>Demo accounts, password swasth123</span>
+        <span>Prefilled with dr.arjun / swasth123; other accounts below are non-interactive reference chips.</span>
       </div>
       <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
         {ACCOUNTS.map((a) => (

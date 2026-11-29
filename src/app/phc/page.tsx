@@ -8,8 +8,13 @@ type DoctorRow = {
   last_login_at: string | null; visits: number; patients: number;
 };
 
-export default async function PhcHome() {
+export default async function PhcHome({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
   const admin = await requireStaff("phc_admin");
+  const { error } = await searchParams;
   const db = await getDb();
 
   const [clinic] = await db.query<{ name: string; code: string; district: string | null }>(
@@ -51,6 +56,8 @@ export default async function PhcHome() {
             <div className="mono strong" style={{ marginTop: 4 }}>{admin.code}</div>
           </div>
         </div>
+
+        {error ? <div className="banner banner-saffron small" style={{ marginBottom: 18 }}>{error}</div> : null}
 
         <div className="grid-3" style={{ marginBottom: 24 }}>
           <div className="card card-pad">
@@ -104,7 +111,7 @@ export default async function PhcHome() {
             </table>
             <div className="card-body" style={{ borderTop: "1px solid var(--line)" }}>
               <p className="hint">
-                This screen shows counts only. Clinical content stays inside the doctor&apos;s own visits.
+                This screen shows doctor account details and aggregate counts. Clinical content stays inside the doctor&apos;s own visits.
               </p>
             </div>
           </section>

@@ -5,6 +5,7 @@ import LoginForm from "./LoginForm";
 import Reveal from "@/components/Reveal";
 import LandingTopbar from "@/components/LandingTopbar";
 import FeatureShowcase from "@/components/FeatureShowcase";
+import FooterWordmark from "@/components/FooterWordmark";
 
 export default async function Home() {
   const staff = await currentStaff();
@@ -84,10 +85,15 @@ export default async function Home() {
       </section>
 
       {/* ── Feature showcase ── */}
-      <section className="band" id="how-it-works">
+      <section className="band showcase-band" id="how-it-works">
         <div className="band-inner" id="safety">
           <Reveal>
-            <div className="eyebrow" style={{ marginBottom: 24 }}>How it works</div>
+            <div className="showcase-header">
+              <div className="feature-eyebrow" style={{ marginBottom: 10 }}>How it works</div>
+              <h2 className="showcase-h2">
+                Three clinic safeguards between her voice and her phone
+              </h2>
+            </div>
             <FeatureShowcase />
           </Reveal>
         </div>
@@ -160,20 +166,56 @@ export default async function Home() {
       </section>
 
       {/* ── Footer ── */}
-      <footer className="landing-footer">
-        <div className="row" style={{ gap: 12 }}>
-          <div className="brand">
-            <span className="brand-mark" style={{ width: 24, height: 24, fontSize: 13, borderRadius: 7 }}>ಸ</span>
-            <span style={{ fontSize: 13.5, fontFamily: "ui-serif, Georgia, serif", letterSpacing: "-0.01em" }}>SwasthVaani</span>
+      <footer className="footer-duna">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/footer-illustration.webp"
+          alt="Rural Karnataka dusk landscape"
+          className="footer-duna-bg"
+        />
+        <div className="footer-duna-scrim" />
+
+        <div className="footer-duna-inner">
+          <div className="footer-duna-cols">
+            <div>
+              <div className="footer-col-title">Product</div>
+              <a href="#how-it-works">Audio provenance</a>
+              <a href="#how-it-works">Voice confirmation</a>
+              <a href="#sign-in">Seeded demo</a>
+            </div>
+            <div>
+              <div className="footer-col-title">Clinical safety</div>
+              <a href="#safety">Red-flag rules</a>
+              <a href="#safety">Kannada playback</a>
+              <a href="#evidence">Evidence baseline</a>
+            </div>
+            <div>
+              <div className="footer-col-title">Roles</div>
+              <a href="#sign-in">Doctor desk</a>
+              <a href="#sign-in">PHC admin</a>
+              <a href="#sign-in">Platform lookup</a>
+            </div>
+            <div>
+              <div className="footer-col-title">Clinic</div>
+              <span className="footer-col-text">PHC-1042 · Tumakuru</span>
+              <span className="footer-col-text">Karnataka, India</span>
+              <Link href="https://github.com/Kiran-bioinfo/SwasthVaani">GitHub repository</Link>
+            </div>
           </div>
-          <span className="tiny muted">A prototype for the Scaler and Wispr Flow hackathon.</span>
-        </div>
-        <div className="row small muted" style={{ gap: 16, flexWrap: "wrap" }}>
-          <span className="mono" style={{ fontSize: 11.5 }}>PHC-1042 · Karnataka</span>
-          <span>·</span>
-          <span>No diagnosis. No medicine suggestion.</span>
-          <span>·</span>
-          <Link href="https://github.com/Kiran-bioinfo/SwasthVaani" style={{ color: "var(--muted)" }}>GitHub</Link>
+
+          <FooterWordmark />
+
+          <div className="footer-duna-bottom">
+            <div className="row" style={{ gap: 10 }}>
+              <span className="brand-mark" style={{ width: 22, height: 22, fontSize: 12, borderRadius: 6 }}>ಸ</span>
+              <span>© 2026 SwasthVaani · Scaler &amp; Wispr Flow Hackathon</span>
+            </div>
+            <div className="row" style={{ gap: 14, flexWrap: "wrap" }}>
+              <span>No diagnosis. No medicine suggestion.</span>
+              <span>·</span>
+              <span className="mono" style={{ fontSize: 11.5 }}>Docker-only · Embedded Postgres</span>
+            </div>
+          </div>
         </div>
       </footer>
     </>

@@ -2,6 +2,7 @@ import { requireStaff } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import Shell from "@/components/Shell";
 import { hhmm } from "@/lib/format";
+import { updateInboxStatus } from "../actions";
 
 type InboxRow = {
   id: string; body: string | null; status: string; danger_flag: boolean;
@@ -75,13 +76,25 @@ export default async function InboxPage() {
                   </div>
                   <div className="fact-tools">
                     {m.status === "new" ? (
-                      <button className="btn btn-sm" aria-label="Mark as seen">Seen</button>
+                      <form action={updateInboxStatus}>
+                        <input type="hidden" name="message_id" value={m.id} />
+                        <input type="hidden" name="status" value="seen" />
+                        <button className="btn btn-sm" type="submit" aria-label="Mark as seen">Seen</button>
+                      </form>
                     ) : null}
                     {m.status === "seen" ? (
-                      <button className="btn btn-sm" aria-label="Mark as called">Called</button>
+                      <form action={updateInboxStatus}>
+                        <input type="hidden" name="message_id" value={m.id} />
+                        <input type="hidden" name="status" value="called" />
+                        <button className="btn btn-sm" type="submit" aria-label="Mark as called">Called</button>
+                      </form>
                     ) : null}
                     {m.status !== "closed" ? (
-                      <button className="btn btn-sm" aria-label="Close message">Close</button>
+                      <form action={updateInboxStatus}>
+                        <input type="hidden" name="message_id" value={m.id} />
+                        <input type="hidden" name="status" value="closed" />
+                        <button className="btn btn-sm" type="submit" aria-label="Close message">Close</button>
+                      </form>
                     ) : null}
                   </div>
                 </div>

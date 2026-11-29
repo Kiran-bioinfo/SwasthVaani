@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
 import { getDb } from "@/lib/db";
+import { isValidUuid } from "@/lib/audio-path";
 import Shell from "@/components/Shell";
 import VisitWorkspace from "./VisitWorkspace";
 
@@ -13,6 +14,7 @@ export default async function VisitPage({
 }) {
   const doctor = await requireStaff("doctor");
   const { id } = await params;
+  if (!isValidUuid(id)) notFound();
   const { sent } = await searchParams;
   const db = await getDb();
 
@@ -45,12 +47,12 @@ export default async function VisitPage({
   const facts = await db.query<{
     id: string; label: string; value: string | null; source: string;
     confidence: number | null; doctor_edited: boolean; is_red_flag: boolean; utterance_id: string | null;
-    amended_at: string | null; amended_by: string | null; amendment_reason: string | null;
+    amended_of: string | null; amended_at: string | null; amended_by: string | null; amendment_reason: string | null;
     acknowledged_at: string | null; acknowledged_by: string | null; resolved_at: string | null;
   }>(
     `select id, label, value, source, confidence, doctor_edited, is_red_flag, utterance_id,
-            amended_at::text, amended_by, amendment_reason, acknowledged_at::text, acknowledged_by, resolved_at::text
-     from facts where visit_id = $1 order by is_red_flag desc, created_at`,
+            amended_of, amended_at::text, amended_by, amendment_reason, acknowledged_at::text, acknowledged_by, resolved_at::text
+     from facts where visit_id = $1 and amended_at is null order by is_red_flag desc, created_at`,
     [id],
   );
 
@@ -77,7 +79,7 @@ export default async function VisitPage({
   );
 
   return (
-    <Shell staff={doctor} nav={[{ href: "/doctor", label: "Today" }]}>
+    <Shell staff={doctor} nav={[{ href: "/doctor", label: "Today" }, { href: "/doctor/inbox", label: "Inbox" }]}>
       <VisitWorkspace
         visit={{ ...visit, age: visit.year_of_birth ? new Date().getFullYear() - visit.year_of_birth : null }}
         utterances={utterances}

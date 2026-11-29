@@ -13,10 +13,10 @@ type Hit = { kind: string; code: string; label: string; detail: string };
 export default async function PlatformHome({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; error?: string }>;
 }) {
   const platform = await requireStaff("platform_admin");
-  const { q } = await searchParams;
+  const { q, error } = await searchParams;
   const db = await getDb();
 
   const clinics = await db.query<ClinicRow>(
@@ -48,15 +48,15 @@ export default async function PlatformHome({
       [needle],
     );
     const patientHits = await db.query<Hit>(
-      `select 'patient' as kind, p.code, p.full_name as label,
-              c.code || ' · ' || (select count(*) from visits v where v.patient_id = p.id) || ' visits' as detail
+      `select 'patient' as kind, p.code, 'Patient record' as label,
+              c.code || ' · record located' as detail
        from patients p join clinics c on c.id = p.clinic_id
        where p.code ilike $1`,
       [needle],
     );
     const visitHits = await db.query<Hit>(
-      `select 'visit' as kind, v.code, v.status::text as label, p.full_name || ' · ' || c.code as detail
-       from visits v join patients p on p.id = v.patient_id join clinics c on c.id = v.clinic_id
+      `select 'visit' as kind, v.code, v.status::text as label, c.code || ' · visit record' as detail
+       from visits v join clinics c on c.id = v.clinic_id
        where v.code ilike $1
        order by v.started_at desc limit 10`,
       [needle],
@@ -77,6 +77,8 @@ export default async function PlatformHome({
           </div>
           <span className="mono small muted">{platform.code}</span>
         </div>
+
+        {error ? <div className="banner banner-saffron small" style={{ marginBottom: 18 }}>{error}</div> : null}
 
         <div className="grid-3" style={{ marginBottom: 24 }}>
           <div className="card card-pad">

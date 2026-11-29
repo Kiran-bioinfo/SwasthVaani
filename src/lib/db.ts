@@ -7,6 +7,7 @@ export type Row = Record<string, any>;
 export interface Db {
   query<T = Row>(sql: string, params?: unknown[]): Promise<T[]>;
   exec(sql: string): Promise<void>;
+  tx<T>(fn: (tx: Db) => Promise<T>): Promise<T>;
 }
 
 let shared: Promise<Db> | null = null;
@@ -59,15 +60,30 @@ async function connectEmbedded(): Promise<Db> {
     client = await openEmbedded(dir);
   }
 
-  return {
-    async query<T>(sql: string, params: unknown[] = []) {
-      const result = await client.query<T>(sql, params);
-      return result.rows;
+  const wrapEmbedded = (
+    runner: {
+      query<T>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>;
+      exec(sql: string): Promise<unknown>;
     },
-    async exec(sql: string) {
-      await client.exec(sql);
-    },
+    inTx: boolean,
+  ): Db => {
+    const handle: Db = {
+      async query<T>(sql: string, params: unknown[] = []) {
+        const result = await runner.query<T>(sql, params);
+        return result.rows;
+      },
+      async exec(sql: string) {
+        await runner.exec(sql);
+      },
+      tx<T>(fn: (tx: Db) => Promise<T>): Promise<T> {
+        if (inTx) return fn(handle);
+        return client.transaction(async (t) => fn(wrapEmbedded(t, true)));
+      },
+    };
+    return handle;
   };
+
+  return wrapEmbedded(client, false);
 }
 
 async function openEmbedded(dir: string) {
@@ -89,6 +105,22 @@ async function connectPostgres(connectionString: string): Promise<Db> {
       ? { rejectUnauthorized: false }
       : undefined,
   });
+  const wrapClient = (c: { query: (sql: string, params?: any[]) => Promise<{ rows: any[] }> }): Db => {
+    const txDb: Db = {
+      async query<T>(sql: string, params: unknown[] = []) {
+        const result = await c.query(sql, params as any[]);
+        return result.rows as T[];
+      },
+      async exec(sql: string) {
+        await c.query(sql);
+      },
+      tx<T>(fn: (tx: Db) => Promise<T>): Promise<T> {
+        return fn(txDb);
+      },
+    };
+    return txDb;
+  };
+
   return {
     async query<T>(sql: string, params: unknown[] = []) {
       const result = await pool.query(sql, params as any[]);
@@ -96,6 +128,24 @@ async function connectPostgres(connectionString: string): Promise<Db> {
     },
     async exec(sql: string) {
       await pool.query(sql);
+    },
+    async tx<T>(fn: (tx: Db) => Promise<T>): Promise<T> {
+      const c = await pool.connect();
+      try {
+        await c.query("BEGIN");
+        const res = await fn(wrapClient(c));
+        await c.query("COMMIT");
+        return res;
+      } catch (err) {
+        try {
+          await c.query("ROLLBACK");
+        } catch {
+          // keep original error
+        }
+        throw err;
+      } finally {
+        c.release();
+      }
     },
   };
 }
@@ -127,7 +177,7 @@ const PATIENTS = [
 
 async function seed(db: Db) {
   const clinic = "aaaaaaaa-0000-0000-0000-000000000001";
-  const pass = bcrypt.hashSync("swasth123", 10);
+  const pass = await bcrypt.hash("swasth123", 10);
 
   await db.query(
     `insert into clinics (id, code, name, district, state, phone)
@@ -179,11 +229,11 @@ async function seed(db: Db) {
   const segments = [
     ["eeeeeeee-0000-0000-0000-000000000001", "patient", "complaint", 1,
       "ನನಗೆ ಹೊಟ್ಟೆ ನೋವು ಇದೆ, ಮೂರು ದಿನ ಆಯಿತು. ತಿಂದ ಮೇಲೆ ಜಾಸ್ತಿ ಆಗುತ್ತೆ. ಸಕ್ಕರೆ ಟ್ಯಾಬ್ಲೆಟ್ ತಗೊಳ್ತಿದ್ದೀನಿ.",
-      "I have stomach pain, it has been three days. It gets worse after eating. I am taking sugar tablets.", 0.92],
+      "I have stomach pain, it has been three days. It gets worse after eating. I am taking sugar tablets.", 0.92, 0, 11200],
     ["eeeeeeee-0000-0000-0000-000000000002", "patient", "followup", 2,
-      "ವಾಂತಿ ಆಗಿಲ್ಲ. ಜ್ವರ ಇಲ್ಲ.", "No vomiting. No fever.", 0.88],
+      "ವಾಂತಿ ಆಗಿಲ್ಲ. ಜ್ವರ ಇಲ್ಲ.", "No vomiting. No fever.", 0.88, 12000, 15400],
     ["eeeeeeee-0000-0000-0000-000000000003", "patient", "confirmation", 3,
-      "ಹೌದು, ಅರ್ಥ ಆಯಿತು.", "Yes, I understood.", 0.94],
+      "ಹೌದು, ಅರ್ಥ ಆಯಿತು.", "Yes, I understood.", 0.94, 40000, 42000],
   ] as const;
 
   const audioPaths = [
@@ -192,11 +242,11 @@ async function seed(db: Db) {
     "demo/seg-3.mp3",
   ];
   for (let i = 0; i < segments.length; i++) {
-    const [id, speaker, kind, seq, kn, en, conf] = segments[i];
+    const [id, speaker, kind, seq, kn, en, conf, startMs, endMs] = segments[i];
     await db.query(
-      `insert into utterances (id, visit_id, speaker, kind, seq, transcript_original, transcript_en, confidence, audio_path)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-      [id, "dddddddd-0000-0000-0000-000000000001", speaker, kind, seq, kn, en, conf, audioPaths[i]],
+      `insert into utterances (id, visit_id, speaker, kind, seq, transcript_original, transcript_en, confidence, audio_path, start_ms, end_ms)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+      [id, "dddddddd-0000-0000-0000-000000000001", speaker, kind, seq, kn, en, conf, audioPaths[i], startMs, endMs],
     );
   }
 
@@ -234,10 +284,10 @@ async function seed(db: Db) {
      values ($1,$2,$3,$4,$5,3,current_date + 3,true, now() - interval '108 minutes')`,
     [
       "dddddddd-0000-0000-0000-000000000001",
-      "Eat light food. Drink ORS. Continue your sugar tablet. Come back in three days if the pain continues.",
+      "Eat light food. Drink ORS after loose stools. Continue your sugar tablet. Come back in three days if the pain continues.",
       "ಹಗುರವಾದ ಆಹಾರ ತಿನ್ನಿ. ಓಆರ್‌ಎಸ್ ಕುಡಿಯಿರಿ. ಸಕ್ಕರೆ ಮಾತ್ರೆ ಮುಂದುವರಿಸಿ. ನೋವು ಮುಂದುವರಿದರೆ ಮೂರು ದಿನದಲ್ಲಿ ಮತ್ತೆ ಬನ್ನಿ.",
       JSON.stringify([
-        { name: "ORS", dose: "1 packet in 1 litre water", times: ["after loose stool"], days: 3, pictogram: "sachet" },
+        { name: "ORS", dose: "1 packet in 1 litre water", times: ["after each loose stool"], days: 3, pictogram: "sachet" },
         { name: "Metformin", dose: "as before", times: ["morning", "night"], days: 30, pictogram: "tablet" },
       ]),
       "ತೀವ್ರ ಹೊಟ್ಟೆ ನೋವು, ರಕ್ತ ವಾಂತಿ, ಪ್ರಜ್ಞೆ ತಪ್ಪಿದರೆ ತಕ್ಷಣ ಆಸ್ಪತ್ರೆಗೆ ಬನ್ನಿ.",
@@ -258,9 +308,14 @@ async function seed(db: Db) {
   );
 
   await db.query(
-    `insert into audit_log (actor_id, actor_role, clinic_id, action, entity, entity_id)
-     values ($1,'doctor',$2,'visit.sent','visit',$3)`,
-    ["bbbbbbbb-0000-0000-0000-000000000003", clinic, "dddddddd-0000-0000-0000-000000000001"],
+    `insert into audit_log (actor_id, actor_role, clinic_id, action, entity, entity_id, meta)
+     values ($1,'doctor',$2,'visit.sent','visit',$3,$4::jsonb)`,
+    [
+      "bbbbbbbb-0000-0000-0000-000000000003",
+      clinic,
+      "dddddddd-0000-0000-0000-000000000001",
+      JSON.stringify({ channel: "telegram" }),
+    ],
   );
 }
 

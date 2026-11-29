@@ -29,8 +29,8 @@ export default async function DoctorHome({
   const visits = await db.query<VisitRow>(
     `select v.id, v.code, v.status, v.started_at::text, v.chief_complaint,
             p.full_name as patient_name, p.code as patient_code,
-            (select count(*)::int from facts f where f.visit_id = v.id and not f.is_red_flag) as facts,
-            (select count(*)::int from facts f where f.visit_id = v.id and f.is_red_flag) as flags
+            (select count(*)::int from facts f where f.visit_id = v.id and not f.is_red_flag and f.amended_at is null) as facts,
+            (select count(*)::int from facts f where f.visit_id = v.id and f.is_red_flag and f.amended_at is null) as flags
      from visits v
      join patients p on p.id = v.patient_id
      where v.doctor_id = $1
@@ -48,7 +48,7 @@ export default async function DoctorHome({
   const sent = visits.filter((v) => v.status === "sent");
 
   return (
-    <Shell staff={doctor} nav={[{ href: "/doctor", label: "Today" }]}>
+    <Shell staff={doctor} nav={[{ href: "/doctor", label: "Today" }, { href: "/doctor/inbox", label: "Inbox" }]}>
       <main className="page">
         <div className="row-between" style={{ marginBottom: 22 }}>
           <div>
@@ -166,14 +166,14 @@ export default async function DoctorHome({
               <label className="row small" style={{ gap: 8, alignItems: "flex-start" }}>
                 <input type="checkbox" name="consent_recording" style={{ marginTop: 3 }} />
                 <span>
-                  She agreed to be recorded and transcribed. Recorded as verbal consent, witnessed by me.
+                  Patient agreed to be recorded and transcribed. Recorded as verbal consent, witnessed by me.
                 </span>
               </label>
 
               <label className="row small" style={{ gap: 8, alignItems: "flex-start" }}>
                 <input type="checkbox" name="consent_messaging" style={{ marginTop: 3 }} />
                 <span>
-                  She agreed to receive the care plan on her phone.
+                  Patient agreed to receive the care plan on their phone.
                 </span>
               </label>
 

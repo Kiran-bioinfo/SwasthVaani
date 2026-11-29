@@ -1,20 +1,24 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   addFact,
   addSegment,
   acknowledgeRedFlag,
+  answerQuestion,
   approveAndSend,
   askQuestion,
   confirmPlan,
   deleteFact,
+  deleteSegment,
   resolveRedFlag,
   savePlan,
   updateFact,
 } from "../../actions";
 import { maskPhone, audioUrl } from "@/lib/format";
+import { canEditCarePlan, canSendCarePlan } from "@/lib/invariants";
+import { fallbackKannadaToEnglish } from "@/lib/extractor";
 
 type Utterance = {
   id: string; seq: number; speaker: string; kind: string;
@@ -24,7 +28,7 @@ type Utterance = {
 type Fact = {
   id: string; label: string; value: string | null; source: string;
   confidence: number | null; doctor_edited: boolean; is_red_flag: boolean; utterance_id: string | null;
-  amended_at: string | null; amended_by: string | null; amendment_reason: string | null;
+  amended_of: string | null; amended_at: string | null; amended_by: string | null; amendment_reason: string | null;
   acknowledged_at: string | null; acknowledged_by: string | null; resolved_at: string | null;
 };
 type Question = { id: string; seq: number; question_kn: string; question_en: string | null; answer_yes_no: boolean | null };
@@ -63,15 +67,32 @@ export default function VisitWorkspace({
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [step, setStep] = useState<"record" | "review" | "plan">("record");
 
   const [recording, setRecording] = useState(false);
   const [audioPath, setAudioPath] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [transcribeSeconds, setTranscribeSeconds] = useState(0);
+  const [micLevel, setMicLevel] = useState(0);
+  const [audioWarning, setAudioWarning] = useState<string | null>(null);
+  const [saveNotice, setSaveNotice] = useState<{
+    seq: number;
+    extractedCount: number;
+    redFlagCount: number;
+    en: string;
+  } | null>(null);
+  const [customQuestionEn, setCustomQuestionEn] = useState("");
   const [kn, setKn] = useState("");
   const [en, setEn] = useState("");
   const [kind, setKind] = useState("complaint");
   const mediaRef = useRef<MediaRecorder | null>(null);
+  const speechRef = useRef<{ stop: () => void } | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const levelTimerRef = useRef<number | null>(null);
+  const peakLevelRef = useRef<number>(0);
   const chunks = useRef<Blob[]>([]);
+  const addFactFormRef = useRef<HTMLFormElement | null>(null);
 
   const [editing, setEditing] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
@@ -83,19 +104,96 @@ export default function VisitWorkspace({
 
   const flags = facts.filter((f) => f.is_red_flag);
   const understood = facts.filter((f) => !f.is_red_flag);
-  const needsConfirm = plan && !plan.confirmed_by_patient;
+  const needsConfirm = !canSendCarePlan(plan);
+
+  useEffect(() => {
+    return () => {
+      const recorder = mediaRef.current;
+      if (recorder) {
+        recorder.onstop = null;
+        recorder.ondataavailable = null;
+        recorder.stream.getTracks().forEach((t) => t.stop());
+        if (recorder.state !== "inactive") recorder.stop();
+        mediaRef.current = null;
+      }
+      speechRef.current?.stop();
+      speechRef.current = null;
+      if (levelTimerRef.current !== null) {
+        window.clearInterval(levelTimerRef.current);
+        levelTimerRef.current = null;
+      }
+      if (audioCtxRef.current) {
+        audioCtxRef.current.close().catch(() => {});
+        audioCtxRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!transcribing) return;
+    const startedAt = Date.now();
+    setTranscribeSeconds(0);
+    const timer = window.setInterval(() => {
+      setTranscribeSeconds(Math.round((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [transcribing]);
+
+  function stopAudioMeter() {
+    if (levelTimerRef.current !== null) {
+      window.clearInterval(levelTimerRef.current);
+      levelTimerRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    setMicLevel(0);
+  }
 
   async function startRecording() {
+    setAudioWarning(null);
+    setSaveNotice(null);
+    peakLevelRef.current = 0;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      try {
+        const ctx = new AudioContext();
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        source.connect(analyser);
+        const buf = new Uint8Array(analyser.fftSize);
+        audioCtxRef.current = ctx;
+        levelTimerRef.current = window.setInterval(() => {
+          analyser.getByteTimeDomainData(buf);
+          let sumSq = 0;
+          for (let i = 0; i < buf.length; i++) {
+            const v = (buf[i] - 128) / 128;
+            sumSq += v * v;
+          }
+          const rms = Math.sqrt(sumSq / buf.length);
+          const pct = Math.min(100, Math.round(rms * 320));
+          if (pct > peakLevelRef.current) peakLevelRef.current = pct;
+          setMicLevel(pct);
+        }, 100);
+      } catch {
+        // Optional WebAudio meter
+      }
+
       const recorder = new MediaRecorder(stream);
       chunks.current = [];
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) chunks.current.push(event.data);
       };
       recorder.onstop = async () => {
+        stopAudioMeter();
         stream.getTracks().forEach((t) => t.stop());
         const blob = new Blob(chunks.current, { type: recorder.mimeType || "audio/webm" });
+        if (blob.size < 800) {
+          setAudioWarning("Recording was too short or empty. Hold record while speaking clearly into the microphone.");
+          return;
+        }
         setUploading(true);
         try {
           const res = await fetch(`/api/audio?visit=${encodeURIComponent(visit.id)}`, {
@@ -108,9 +206,88 @@ export default function VisitWorkspace({
         } finally {
           setUploading(false);
         }
+
+        setTranscribing(true);
+        try {
+          const trRes = await fetch("/api/transcribe", {
+            method: "POST",
+            headers: { "content-type": blob.type },
+            body: blob,
+          });
+          if (trRes.ok) {
+            const trData = (await trRes.json()) as {
+              configured?: boolean;
+              text?: string;
+              en?: string;
+              silent?: boolean;
+            };
+            if (trData.silent) {
+              setAudioWarning(
+                "No speech signal was detected in the recording (microphone appeared muted or silent). Check your browser/OS mic input or test with a Demo script line.",
+              );
+            } else if (trData.configured) {
+              const knOut = (trData.text || "").trim();
+              const enOut = (trData.en || "").trim();
+              if (knOut) {
+                setKn(knOut);
+                setEn(enOut || fallbackKannadaToEnglish(knOut));
+              } else {
+                setAudioWarning(
+                  "Could not recognize clear Kannada speech from that clip. Speak closer to the mic or edit the text below.",
+                );
+              }
+            }
+          } else {
+            setAudioWarning("Local ASR service is still warming up or returned an error. Try again in a few seconds.");
+          }
+        } catch {
+          setAudioWarning("Could not reach /api/transcribe. Check that the ASR container is running.");
+        } finally {
+          setTranscribing(false);
+        }
       };
       recorder.start();
       mediaRef.current = recorder;
+
+      const SpeechRec = (window as unknown as { SpeechRecognition?: new () => unknown; webkitSpeechRecognition?: new () => unknown }).SpeechRecognition
+        || (window as unknown as { webkitSpeechRecognition?: new () => unknown }).webkitSpeechRecognition;
+      if (SpeechRec) {
+        try {
+          const rec = new SpeechRec() as {
+            lang: string;
+            continuous: boolean;
+            interimResults: boolean;
+            onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+            onerror: (() => void) | null;
+            start: () => void;
+            stop: () => void;
+          };
+          rec.lang = "kn-IN";
+          rec.continuous = true;
+          rec.interimResults = false;
+          rec.onresult = (e) => {
+            let added = "";
+            for (let i = e.resultIndex; i < e.results.length; i++) {
+              if (e.results[i].isFinal) {
+                added += (added ? " " : "") + e.results[i][0].transcript.trim();
+              }
+            }
+            if (added) {
+              setKn((prev) => {
+                const nextKn = prev.trim() ? `${prev.trim()} ${added}` : added;
+                setEn((prevEn) => prevEn.trim() || fallbackKannadaToEnglish(nextKn));
+                return nextKn;
+              });
+            }
+          };
+          rec.onerror = () => {};
+          rec.start();
+          speechRef.current = rec;
+        } catch {
+          // SpeechRecognition optional; server-side ASR handles Firefox and all browsers
+        }
+      }
+
       setRecording(true);
     } catch {
       alert("The microphone is blocked. Allow it in the browser, or type the transcript below.");
@@ -118,15 +295,23 @@ export default function VisitWorkspace({
   }
 
   function stopRecording() {
+    speechRef.current?.stop();
+    speechRef.current = null;
+    stopAudioMeter();
     mediaRef.current?.stop();
     setRecording(false);
   }
 
   function saveSegment() {
     if (!kn.trim()) return;
+    setAudioWarning(null);
     start(async () => {
-      await addSegment(visit.id, { kn, en, kind, audioPath });
-      setKn(""); setEn(""); setAudioPath(null); setKind("answer");
+      const res = await addSegment(visit.id, { kn, en, kind, audioPath });
+      setSaveNotice(res);
+      setKn("");
+      setEn("");
+      setAudioPath(null);
+      setKind("answer");
       router.refresh();
     });
   }
@@ -184,7 +369,7 @@ export default function VisitWorkspace({
               </span>
             ))}
             <p className="tiny" style={{ marginTop: 6 }}>
-              Raised by a fixed rule on the transcript, not by a model. It stays up even if the transcript is poor.
+              Red-flag rules run on transcript text. If the transcript is poor or was never captured, flags may miss symptoms.
             </p>
           </div>
           <div className="row" style={{ gap: 6, flexShrink: 0 }}>
@@ -226,25 +411,51 @@ export default function VisitWorkspace({
         <div className="banner banner-teal" style={{ marginBottom: 20 }}>
           <div>
             <strong>Plan sent.</strong>
-            The Kannada voice note and the pictogram card are queued for her Telegram. This is also shown in the preview.
+            The Kannada voice note and the pictogram card are queued for the patient&apos;s Telegram. This is also shown in the preview.
           </div>
         </div>
       ) : null}
 
-      <div className="grid-2">
+      <nav className="stepper" aria-label="Visit steps">
+        <button
+          type="button"
+          className={`step-btn ${step === "record" ? "active" : ""}`}
+          onClick={() => setStep("record")}
+        >
+          1. Record ({utterances.length})
+        </button>
+        <button
+          type="button"
+          className={`step-btn ${step === "review" ? "active" : ""}`}
+          onClick={() => setStep("review")}
+        >
+          2. Review &amp; Follow-up ({understood.length})
+        </button>
+        <button
+          type="button"
+          className={`step-btn ${step === "plan" ? "active" : ""}`}
+          onClick={() => setStep("plan")}
+        >
+          3. Plan &amp; Send
+        </button>
+      </nav>
+
+      <div className={step === "plan" ? "grid-2" : "workspace-single"}>
         {/* ---------------- workspace ---------------- */}
         <div className="stack" style={{ gap: 20 }}>
           {/* segments */}
+          {step === "record" ? (
+          <>
           <section className="card">
             <div className="card-head">
-              <h2>What she said</h2>
+              <h2>What the patient said</h2>
               <span style={{ flex: 1 }} />
               <span className="chip">{utterances.length} recorded</span>
             </div>
             <div className="card-body">
               {utterances.length === 0 ? (
                 <div className="empty" style={{ marginBottom: 14 }}>
-                  Nothing recorded yet. Press record and hand her the device.
+                  Nothing recorded yet. Press record and hand the device to the patient.
                 </div>
               ) : (
                 <div style={{ marginBottom: 16 }}>
@@ -258,11 +469,27 @@ export default function VisitWorkspace({
                             <span className="chip chip-saffron">low confidence, check this</span>
                           ) : null}
                         </div>
-                        {u.audio_path ? (
-                          <audio controls preload="none" src={audioUrl(u.audio_path)} style={{ height: 28 }} />
-                        ) : (
-                          <span className="tiny muted">no audio kept</span>
-                        )}
+                        <div className="row" style={{ gap: 6, alignItems: "center" }}>
+                          {u.audio_path ? (
+                            <audio controls preload="none" src={audioUrl(u.audio_path)} style={{ height: 28 }} />
+                          ) : (
+                            <span className="tiny muted">no audio kept</span>
+                          )}
+                          {canEditCarePlan(visit.status) ? (
+                            <button
+                              type="button"
+                              className="iconbtn"
+                              title="Delete segment"
+                              aria-label="Delete segment"
+                              disabled={pending}
+                              onClick={() => start(async () => { await deleteSegment(u.id, visit.id); router.refresh(); })}
+                            >
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
+                              </svg>
+                            </button>
+                          ) : null}
+                        </div>
                       </div>
                       <p className="kn segment-kn">{u.transcript_original}</p>
                       <p className="segment-en" style={{ marginTop: 4 }}>{u.transcript_en}</p>
@@ -279,12 +506,46 @@ export default function VisitWorkspace({
                   <span className="tiny muted">One speaker turn per recording</span>
                 </div>
 
-                <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-                  <button type="button" className={`btn ${recording ? "btn-danger" : ""}`} onClick={recording ? stopRecording : startRecording}>
-                    {recording ? "Stop recording" : "Record her answer"}
+                <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                  <button
+                    type="button"
+                    className={`btn ${recording ? "btn-danger" : ""}`}
+                    disabled={uploading || transcribing}
+                    onClick={recording ? stopRecording : startRecording}
+                  >
+                    {recording ? "Stop recording" : "Record patient answer"}
                   </button>
-                  {uploading ? <span className="tiny muted">uploading audio</span> : null}
-                  {audioPath ? <span className="chip chip-green">audio saved</span> : null}
+                  {recording ? (
+                    <div className="row" style={{ gap: 6, alignItems: "center" }} title="Microphone input level">
+                      <span className="tiny muted">Mic</span>
+                      <div style={{ width: 72, height: 8, background: "var(--line)", borderRadius: 4, overflow: "hidden" }}>
+                        <div
+                          style={{
+                            width: `${micLevel}%`,
+                            height: "100%",
+                            background: micLevel > 5 ? "var(--teal)" : "var(--saffron)",
+                            transition: "width 80ms linear",
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ) : null}
+                  {uploading ? (
+                    <span className="chip">
+                      <span className="spinner" aria-hidden="true" />
+                      saving audio…
+                    </span>
+                  ) : null}
+                  {transcribing ? (
+                    <span className="chip chip-teal">
+                      <span className="spinner" aria-hidden="true" />
+                      transcribing Kannada &rarr; English…
+                      <span aria-hidden="true" style={{ fontVariantNumeric: "tabular-nums" }}>
+                        {transcribeSeconds}s
+                      </span>
+                    </span>
+                  ) : null}
+                  {audioPath && !transcribing ? <span className="chip chip-green">audio saved</span> : null}
                   <span style={{ flex: 1 }} />
                   <select
                     value={kind}
@@ -299,12 +560,39 @@ export default function VisitWorkspace({
                   </select>
                 </div>
 
+                {transcribing ? (
+                  <p className="hint" role="status">
+                    Transcription runs on this machine&apos;s CPU. The first run can take a minute or more while the
+                    Kannada speech and translation models load; later runs are faster. Keep this tab open.
+                  </p>
+                ) : null}
+
+                {audioWarning ? (
+                  <div className="banner small" style={{ borderLeft: "3px solid var(--saffron)" }}>
+                    {audioWarning}
+                  </div>
+                ) : null}
+
+                {saveNotice ? (
+                  <div className="banner banner-teal small" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                    <div>
+                      <strong>Segment #{saveNotice.seq} saved.</strong>{" "}
+                      Extracted {saveNotice.extractedCount} clinical fact{saveNotice.extractedCount === 1 ? "" : "s"}
+                      {saveNotice.redFlagCount > 0 ? ` and ${saveNotice.redFlagCount} red flag` : ""}
+                      {saveNotice.en ? ` — "${saveNotice.en}"` : "."}
+                    </div>
+                    <button type="button" className="btn btn-sm btn-primary" onClick={() => setStep("review")}>
+                      Review extracted facts &rarr;
+                    </button>
+                  </div>
+                ) : null}
+
                 <div className="field">
-                  <label htmlFor="kn">Kannada, her exact words</label>
+                  <label htmlFor="kn">Kannada, patient&apos;s exact words</label>
                   <textarea id="kn" value={kn} onChange={(e) => setKn(e.target.value)} className="kn" placeholder="ನನಗೆ ಹೊಟ್ಟೆ ನೋವು ಇದೆ" />
                 </div>
                 <div className="field">
-                  <label htmlFor="en">Working English</label>
+                  <label htmlFor="en">Working English (auto-translated, editable)</label>
                   <textarea id="en" value={en} onChange={(e) => setEn(e.target.value)} placeholder="I have stomach pain" />
                 </div>
 
@@ -315,27 +603,45 @@ export default function VisitWorkspace({
                       key={i}
                       type="button"
                       className="btn btn-sm"
-                      onClick={() => { setKn(line.kn); setEn(line.en); }}
+                      onClick={() => { setAudioWarning(null); setKn(line.kn); setEn(line.en); }}
                     >
                       line {i + 1}
                     </button>
                   ))}
                 </div>
 
-                <button type="button" className="btn btn-primary" onClick={saveSegment} disabled={pending || !kn.trim()}>
-                  Save segment and extract
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={saveSegment}
+                  disabled={pending || uploading || transcribing || !kn.trim()}
+                >
+                  {pending ? "Saving & extracting..." : "Save segment and extract"}
                 </button>
                 <p className="hint">
-                  Speech to text is not configured, so the transcript is typed or chosen. Set WHISPER_URL to run it locally.
+                  Recordings are stored locally and automatically transcribed from Kannada into Working English via the local ASR service. Replay works when a segment has saved audio.
                 </p>
               </div>
             </div>
           </section>
+          <div className="step-nav">
+            <span />
+            <button type="button" className="btn btn-primary" onClick={() => setStep("review")}>
+              Next: Review &amp; Follow-up
+            </button>
+          </div>
+          </>
+          ) : null}
 
           {/* facts */}
+          {step === "review" ? (
+          <>
           <section className="card">
             <div className="card-head">
-              <h2>What was recorded</h2>
+              <div>
+                <h2>What was recorded</h2>
+                <div className="tiny muted">Facts with linked audio replay that segment. Others carry a source chip.</div>
+              </div>
               <span style={{ flex: 1 }} />
               <span className="chip chip-teal">{understood.length}</span>
             </div>
@@ -371,10 +677,14 @@ export default function VisitWorkspace({
                         <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                           <span className="fact-value">{f.value}</span>
                           <span className={`chip ${f.source === "inferred" ? "chip-saffron" : f.source === "doctor" ? "chip-teal" : ""}`}>
-                            {f.source === "patient" ? "heard" : f.source}
+                            {f.source === "patient"
+                              ? utterances.some((u) => u.id === f.utterance_id && u.audio_path)
+                                ? "heard from patient"
+                                : "heard from patient (no audio in demo)"
+                              : f.source}
                           </span>
                           {f.doctor_edited ? <span className="chip chip-green">edited</span> : null}
-                          {f.amended_at ? (
+                          {f.amended_of ? (
                             <span className="chip chip-saffron">amended</span>
                           ) : null}
                         </div>
@@ -407,16 +717,21 @@ export default function VisitWorkspace({
             </div>
             <div className="card-body" style={{ borderTop: "1px solid var(--line)" }}>
               <form
+                ref={addFactFormRef}
                 className="row"
                 style={{ gap: 8 }}
                 action={(formData) => {
                   const label = String(formData.get("label") || "");
                   const value = String(formData.get("value") || "");
-                  start(async () => { await addFact(visit.id, label, value); router.refresh(); });
+                  start(async () => {
+                    await addFact(visit.id, label, value);
+                    addFactFormRef.current?.reset();
+                    router.refresh();
+                  });
                 }}
               >
                 <input name="label" placeholder="label, e.g. allergy" style={{ maxWidth: 170 }} />
-                <input name="value" placeholder="what she said" />
+                <input name="value" placeholder="what the patient said" />
                 <button className="btn btn-sm" type="submit" disabled={pending}>Add</button>
               </form>
             </div>
@@ -434,39 +749,98 @@ export default function VisitWorkspace({
                 <p className="small muted">No questions asked yet.</p>
               ) : (
                 questions.map((q) => (
-                  <div key={q.id} className="row-between">
+                  <div key={q.id} className="row-between" style={{ gap: 8, flexWrap: "wrap" }}>
                     <div>
                       <div className="kn small">{q.question_kn}</div>
                       <div className="tiny muted">{q.question_en}</div>
                     </div>
-                    <span className={`chip ${q.answer_yes_no === null ? "" : q.answer_yes_no ? "chip-green" : "chip-red"}`}>
-                      {q.answer_yes_no === null ? "unanswered" : q.answer_yes_no ? "yes" : "no"}
-                    </span>
+                    <div className="row" style={{ gap: 6 }}>
+                      {q.answer_yes_no === null ? (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            disabled={pending}
+                            onClick={() => start(async () => { await answerQuestion(q.id, visit.id, true); router.refresh(); })}
+                          >
+                            Yes
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            disabled={pending}
+                            onClick={() => start(async () => { await answerQuestion(q.id, visit.id, false); router.refresh(); })}
+                          >
+                            No
+                          </button>
+                        </>
+                      ) : (
+                        <span className={`chip ${q.answer_yes_no ? "chip-green" : "chip-red"}`}>
+                          {q.answer_yes_no ? "yes" : "no"}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 ))
               )}
-              <button
-                className="btn btn-sm"
-                disabled={pending}
-                onClick={() =>
-                  start(async () => {
-                    const next = NEXT_QUESTIONS[questions.length % NEXT_QUESTIONS.length];
-                    await askQuestion(visit.id, next.kn, next.en);
-                    router.refresh();
-                  })
-                }
-              >
-                Ask the next question
-              </button>
+
+              <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                <input
+                  value={customQuestionEn}
+                  onChange={(e) => setCustomQuestionEn(e.target.value)}
+                  placeholder="Ask a follow-up in English (auto-translated to Kannada)..."
+                  style={{ flex: 1, minWidth: 220 }}
+                />
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  disabled={pending || !customQuestionEn.trim()}
+                  onClick={() =>
+                    start(async () => {
+                      await askQuestion(visit.id, "", customQuestionEn);
+                      setCustomQuestionEn("");
+                      router.refresh();
+                    })
+                  }
+                >
+                  Ask in Kannada
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={pending}
+                  onClick={() =>
+                    start(async () => {
+                      const next = NEXT_QUESTIONS[questions.length % NEXT_QUESTIONS.length];
+                      await askQuestion(visit.id, next.kn, next.en);
+                      router.refresh();
+                    })
+                  }
+                >
+                  Suggested question
+                </button>
+              </div>
             </div>
           </section>
+          <div className="step-nav">
+            <button type="button" className="btn" onClick={() => setStep("record")}>
+              Back to Record
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => setStep("plan")}>
+              Next: Plan &amp; Send
+            </button>
+          </div>
+          </>
+          ) : null}
 
           {/* plan */}
+          {step === "plan" ? (
+          <>
           <section className="card">
             <div className="card-head">
               <h2>The plan</h2>
               <span style={{ flex: 1 }} />
-              {plan?.confirmed_by_patient ? <span className="chip chip-green">she confirmed</span> : null}
+              {plan?.confirmed_by_patient ? <span className="chip chip-green">doctor attested</span> : null}
             </div>
             <div className="card-body stack">
               <div className="field">
@@ -475,7 +849,7 @@ export default function VisitWorkspace({
                   placeholder="Light food, ORS, come back in three days if the pain continues." />
               </div>
               <div className="field">
-                <label htmlFor="adviceKn">Advice, Kannada, spoken to her</label>
+                <label htmlFor="adviceKn">Advice, Kannada, spoken to the patient</label>
                 <textarea id="adviceKn" value={adviceKn} onChange={(e) => setAdviceKn(e.target.value)} className="kn"
                   placeholder="ಹಗುರವಾದ ಆಹಾರ ತಿನ್ನಿ. ಓಆರ್‌ಎಸ್ ಕುಡಿಯಿರಿ." />
               </div>
@@ -493,7 +867,7 @@ export default function VisitWorkspace({
                 <button
                   className="btn"
                   style={{ alignSelf: "flex-end" }}
-                  disabled={pending}
+                  disabled={pending || !canEditCarePlan(visit.status)}
                   onClick={() =>
                     start(async () => {
                       await savePlan(visit.id, { adviceEn, adviceKn, warningKn, recheckDays: recheck });
@@ -516,28 +890,37 @@ export default function VisitWorkspace({
                   disabled={pending || !plan || plan.confirmed_by_patient}
                   onClick={() => start(async () => { await confirmPlan(visit.id); router.refresh(); })}
                 >
-                  {plan?.confirmed_by_patient ? "Patient confirmed" : "She confirmed by voice"}
+                  {plan?.confirmed_by_patient ? "Confirmation recorded" : "Doctor records confirmation"}
                 </button>
                 <span style={{ flex: 1 }} />
                 <button
                   className="btn btn-primary"
-                  disabled={pending || needsConfirm === true || visit.status === "sent"}
+                  disabled={pending || needsConfirm || visit.status === "sent"}
                   onClick={() => start(async () => { await approveAndSend(visit.id); router.refresh(); })}
                 >
                   {visit.status === "sent" ? "Already sent" : "Approve and send"}
                 </button>
               </div>
               <p className="hint">
-                The send button stays locked until the plan exists and she has confirmed it.
+                The send button stays locked until the plan exists and confirmation is recorded. In demo, confirmation is doctor attestation; patient voice capture is not implemented.
               </p>
             </div>
           </section>
+          <div className="step-nav">
+            <button type="button" className="btn" onClick={() => setStep("review")}>
+              Back to Review
+            </button>
+            <span />
+          </div>
+          </>
+          ) : null}
         </div>
 
         {/* ---------------- preview ---------------- */}
+        {step === "plan" ? (
         <div className="stack preview-sticky" style={{ gap: 12 }}>
           <div className="row-between">
-            <div className="eyebrow">What reaches her phone</div>
+            <div className="eyebrow">What reaches the patient&apos;s phone</div>
             <span className={`chip ${delivery ? "chip-green" : ""}`}>
               {delivery ? delivery.status : "not sent"}
             </span>
@@ -580,6 +963,11 @@ export default function VisitWorkspace({
                   </div>
                 </div>
               ))}
+              {(plan?.medicines ?? []).length > 0 ? (
+                <div className="tiny muted" style={{ textAlign: "center" }}>
+                  Medicine cards show doctor-entered or seeded medicines. The app does not generate new suggestions.
+                </div>
+              ) : null}
 
               {warningKn ? (
                 <div className="bubble" style={{ borderLeft: "3px solid var(--red)" }}>
@@ -611,6 +999,7 @@ export default function VisitWorkspace({
             </div>
           ) : null}
         </div>
+        ) : null}
       </div>
     </main>
   );
@@ -618,20 +1007,67 @@ export default function VisitWorkspace({
 
 function ReplayButton({ utteranceId, utterances }: { utteranceId: string; utterances: Utterance[] }) {
   const [playing, setPlaying] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const source = utterances.find((u) => u.id === utteranceId);
 
-  if (!source?.audio_path) return null;
+  useEffect(() => {
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+    };
+  }, []);
+
+  if (!source?.audio_path) {
+    return (
+      <span
+        className="iconbtn"
+        title="No saved audio for this segment"
+        aria-label="No saved audio for this segment"
+        style={{ opacity: 0.45, cursor: "default" }}
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <path d="M14 2v6h6" />
+        </svg>
+      </span>
+    );
+  }
 
   return (
     <button
+      type="button"
       className="iconbtn"
-      title="Replay her voice"
-      aria-label="Replay her voice"
+      title={playing ? "Pause linked audio segment" : "Press Replay to hear the linked audio segment"}
+      aria-label={playing ? "Pause linked audio segment" : "Press Replay to hear the linked audio segment"}
       onClick={() => {
+        if (playing && audioRef.current) {
+          audioRef.current.pause();
+          audioRef.current.currentTime = 0;
+          audioRef.current = null;
+          setPlaying(false);
+          return;
+        }
+        if (audioRef.current) {
+          audioRef.current.pause();
+          audioRef.current = null;
+        }
         const audio = new Audio(audioUrl(source.audio_path!));
+        audioRef.current = audio;
         setPlaying(true);
-        audio.onended = () => setPlaying(false);
-        audio.play();
+        audio.onended = () => {
+          setPlaying(false);
+          audioRef.current = null;
+        };
+        audio.onerror = () => {
+          setPlaying(false);
+          audioRef.current = null;
+        };
+        void audio.play().catch(() => {
+          setPlaying(false);
+          audioRef.current = null;
+        });
       }}
     >
       {playing ? (

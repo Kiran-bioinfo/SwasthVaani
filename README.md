@@ -1,13 +1,14 @@
+# SwasthVaani
+
 <div align="center">
 
-<img src="public/banner.png" alt="SwasthVaani" width="820"/>
+<img src="public/banner.png" alt="SwasthVaani banner" width="820"/>
 
-**A Kannada voice assistant for rural clinics.** The patient's own voice stays attached to every line of the record, and the care plan goes home as a voice note she has heard and agreed to.
+**A Kannada voice assistant for rural clinics.** Recorded audio can be linked to clinical facts for replay, and the doctor records confirmation before the care plan is marked sent.
 
-[![Docker](https://img.shields.io/badge/docker--compose%20up-2496ED?logo=docker&logoColor=white)](https://docs.docker.com/compose/)
+[![Docker Compose](https://img.shields.io/badge/docker--compose%20up-2496ED?logo=docker&logoColor=white)](https://docs.docker.com/compose/)
 [![No Keys Required](https://img.shields.io/badge/keys-none%20required-22c55e)](./.env.example)
-[![Kannada](https://img.shields.io/badge/language-Kannada%20first-b86f1c)]()
-[![License](https://img.shields.io/badge/license-MIT-0d5b52)]()
+[![Kannada First](https://img.shields.io/badge/language-Kannada%20first-b86f1c)](#the-idea)
 
 </div>
 
@@ -15,9 +16,9 @@
 
 ## Objective (plain language)
 
-Help a rural patient understand and remember her doctor's instructions by playing back her own recorded words, in her own language, before anything is sent to her phone.
+Help a rural patient understand and remember her doctor's instructions by giving the doctor a traceable Kannada record, replaying linked audio during review, and showing a Kannada care-plan preview before the doctor records confirmation and marks it sent.
 
-## The 60-second demo
+## Quick-start demo
 
 ```bash
 git clone https://github.com/Kiran-bioinfo/SwasthVaani.git
@@ -25,143 +26,181 @@ cd SwasthVaani
 docker compose up --build
 ```
 
-Open **http://localhost:3000**. The app works with zero configuration — no API keys, no `.env` file, no external database. Optional environment variables (see `.env.example`) enable external Postgres, real Whisper transcription, and Telegram delivery. The app seeds itself with one clinic, four accounts, three patients, and one finished visit. The sign-in screen has buttons that fill in the demo accounts, so nobody types during a demo.
+> **First build takes a few minutes.** The `asr` image downloads and bakes the Kannada speech model and the translation model (~1.5 GB) so that inference is fast and works offline afterwards. Later builds reuse the layer. If you must build without that step, use `docker compose build --build-arg BAKE_MODELS=0 asr` — the service then downloads the models on its first request instead.
+
+Open **http://localhost:3000**. The app is designed to run in Docker and exits outside Docker. It starts with no required API keys, no `.env` file, and no billing account. Optional `DATABASE_URL` can point to an external Postgres (experimental; see risks/operational notes). Kannada speech-to-text and Kannada-to-English translation run in the local `asr` service that Compose starts beside the app (faster-whisper + NLLB-200, CPU only, no API key); `WHISPER_URL` already points at it. Telegram sending is still preview-only: `TELEGRAM_BOT_TOKEN` is a health-check flag and no message leaves the machine.
+
+The app seeds itself with one clinic, four staff accounts, three patients, and one finished visit. The sign-in form is prefilled with `dr.arjun` / `swasth123`; other demo account names are shown as non-interactive chips.
 
 | Step | Do this | What you should notice |
 |------|---------|------------------------|
-| 1 | Sign in as `dr.arjun`, open visit `VS-20261125-0001` | Three Kannada audio segments. The visit list shows only his own visits. |
-| 2 | Press **Replay** on any fact in the briefing | You hear the exact seconds of her voice that the fact came from. |
-| 3 | Delete a fact | It leaves the briefing, but the audit log keeps the trace. |
-| 4 | Press **Play it in Kannada**, then **Approve and send** | The send button stays locked until she confirms by voice. |
-| 5 | Look at the phone preview on the right | Voice note, medicine cards, warning signs, a recheck reminder. |
-| 6 | Sign in as `phc1042`, then as `admin` | The clinic admin sees counts only. The platform admin finds any record with one support code, but never sees patient content. |
+| 1 | Sign in as `dr.arjun`, open visit `VS-20261125-0001` | Three demo audio segments. The visit list shows only his own visits. |
+| 2 | Press **Replay** on a fact with linked audio | You hear the linked audio segment. Demo clips in `public/demo/` are synthetic Kannada speech generated for the demo. |
+| 3 | Delete a fact | It leaves the active briefing. For sent visits, an audit trace is kept; pre-send draft edits may not retain the same audit record. |
+| 4 | Press **Play it in Kannada**, then **She confirmed by voice**, then **Approve and send** | The send action stays locked until the doctor records confirmation. This is doctor attestation in the demo, not patient voice capture. |
+| 5 | Look at the phone preview on the right | Voice note, medicine cards, warning signs, a recheck reminder. In demo mode, marking sent creates a delivery record/preview; nothing is sent over Telegram. |
+| 6 | Sign out, then sign in as `phc1042`, then as `admin` | The PHC admin sees clinic/doctor information and counts. The platform admin can look up records by support code. The lookup returns record identifiers, status, and clinic/staff context; patient names are redacted from support lookup results. |
 
-**Demo accounts** (all password `swasth123`): `dr.arjun` (doctor), `dr.meena` (doctor), `phc1042` (PHC admin), `admin` (platform admin). A support code is a short lookup key (e.g., a patient or visit code like `VS-20261125-0001`) that the platform admin can use to locate a specific record without browsing patient data.
+**Demo accounts** (all password `swasth123`): `dr.arjun` (doctor), `dr.meena` (doctor), `phc1042` (PHC admin), `admin` (platform admin). A support code is a short lookup key (e.g., clinic, staff, patient, or visit code like `VS-20261125-0001`) used to locate a record.
 
 ---
 
 ## The problem
 
-A consultation in a rural Primary Health Centre (PHC) lasts about three minutes. The patient speaks Kannada with English words mixed in — *sugar, BP, tablet, fever*. The doctor was posted there eight months ago, trained in Hindi, with market-level Kannada. The advice leaves the room as speech, then gets written in English into a record she cannot read. She nods, goes home, recognises her tablets by strip colour, and takes a double dose.
+A consultation in a rural Primary Health Centre (PHC) is often very short. The patient may speak Kannada with English words mixed in — *sugar, BP, tablet, fever*. The doctor may have limited local-language fluency. Advice leaves the room as speech, then gets written in English into a record the patient cannot easily read. Low literacy and language mismatch can lead to medication errors.
 
-**Baseline (measurable):** Current paper-based English records at rural PHCs have no audio provenance and no patient-facing Kannada output. Patient comprehension of discharge instructions is estimated below 40% in low-literacy settings (OPD studies). Consultations run ~3 minutes (OPD studies). Communication-related critical incidents were reported by 53% of Indian emergency clinicians (Douglass et al., Int J Emerg Med 2021).
-
-> **53%** of Indian emergency clinicians reported at least one critical incident in the past year where poor communication played a part. *(Douglass et al., Int J Emerg Med 2021)*
-
-The failure is not a missing translation. It is a record nobody can trace and a plan nobody can repeat.
+**Baseline (context, not a measured baseline for this repo):** Paper-based or English-first records at rural PHCs may provide no audio provenance and no patient-facing Kannada playback. Consultations can be short, and language/literacy mismatch can make discharge instructions hard to repeat. Evidence for medication-communication risk should be cited carefully before external use; see the evidence table below.
 
 ## The idea
 
-Keep her words in the record. Every line of the English briefing (the doctor-facing summary of extracted clinical facts) carries a chip — *heard from the patient, inferred, or added by the doctor* — and one tap replays the exact seconds of audio it came from. If the doctor doubts a line, he does not re-read a summary. He listens to her.
+A doctor records the consultation. The system turns it into an English briefing. Facts can carry a source chip — heard from the patient, inferred, or added by the doctor. When linked audio exists, Replay plays the linked audio segment.
 
-Then the plan is spoken back to her in Kannada before anything is sent. The send button stays locked until she says yes.
+When the visit is over, the doctor plays the care plan back in Kannada on a phone preview. The doctor records confirmation before marking the plan sent. In this demo, confirmation is a doctor attestation ("She confirmed by voice"), not patient voice capture.
 
-```
-She speaks → He reads → He checks → She confirms → She keeps it
-```
+> **A doctor sees facts. A patient sees a plan. Linked audio supports review where it exists.**
+
+---
 
 ## What makes it different
 
-| | How it works |
-|---|---|
-| **Her voice, not a summary** | Every fact points back to the audio segment it came from. Replay plays her actual words, not a synthetic reading. |
-| **Red flags in two languages** | Simple word-matching rules in Kannada and English, so a warning banner never depends on transcription quality. |
-| **A gate, not a checkbox** | Her agreement is stored in the database. Nothing reaches her phone that she has not heard and confirmed. |
-| **No OTP** | Reading six digits aloud is a literacy test. A single button — `ಹೌದು, ಇದು ನಾನು` (*yes, this is me*) — confirms the number belongs to her. |
-| **Locked-down data** | Row-level security (RLS) is on for all tables, with no public policies. Each query is scoped by clinic or doctor in code. The app never diagnoses and never suggests a medicine. |
+| Aspect | What it means in this demo |
+|:--|:--|
+| **Linked audio, not just a summary** | A text summary can flatten the patient out of the record. Here, facts can point back to a recorded segment. When linked audio exists, the doctor can replay that segment. |
+| **Red flags in two languages** | Chest pain, breathlessness, burning on passing urine — fixed word-matching rules run on Kannada and English transcript text without a model. They can still miss symptoms that were never transcribed. |
+| **An explicit confirmation gate** | The send action is locked until the doctor records confirmation. In this demo, that confirmation is doctor attestation ("She confirmed by voice"), not patient voice capture or phone-number verification. |
+| **No OTP in the demo preview** | The phone preview shows a simple confirmation button. OTP/number verification is not implemented in this demo. |
+| **Scoped data access** | RLS is enabled with no policies; the server role bypasses RLS, so clinic/doctor scoping in application code is the active control. The app does not generate diagnoses or medicine suggestions; medicine cards show doctor-entered or seeded medicines. |
 
-## Architecture (high level)
+---
 
-- **Web app:** Next.js 15 (App Router, TypeScript) served on port 3000. Server-side rendering with server actions for all data mutations.
-- **Database:** Embedded Postgres via `@electric-sql/pglite` (persists to `./data/pg` or `DATA_DIR`); optional external Postgres via `DATABASE_URL`. Single Docker service, no external dependencies.
-- **Auth:** Signed HMAC-SHA256 session cookie (`sv_session`), bcrypt password hashes, role-based access (platform_admin, phc_admin, doctor, patient — patients have no account).
-- **Storage:** Audio files served via `/api/audio`; patient phone delivery previewed in-app.
-- **Speech:** Transcription via typed input or 3 scripted Kannada lines (`WHISPER_URL` optional); Kannada playback via browser `speechSynthesis` (`lang="kn-IN"`).
-- **Messaging:** Telegram delivery recorded and previewed in-app (`TELEGRAM_BOT_TOKEN` optional); not sent over the network in demo mode.
+## Architecture
 
-**Data flow:** Audio segment → transcript (typed/scripted) → extracted facts (with provenance chip) → doctor review/edit → red-flag check → care plan (Kannada TTS) → patient voice confirmation → delivery record + reminder.
+```text
+Audio/typed input -> transcript text -> facts -> doctor review -> red-flag rules -> Kannada plan preview -> doctor confirmation -> delivery record/preview
+```
+
+| Layer | How it is built |
+|-------|-----------------|
+| **Web** | Next.js 15 (App Router) + React 19 + TypeScript. Server-rendered pages, server actions for most data mutations; audio upload uses `POST /api/audio`. |
+| **Database** | Embedded PGlite (Postgres in WASM) by default. In Docker, `DATA_DIR=/data`, database persists to `/data/pg`, audio to `/data/storage`, and session secret to `/data/.session_secret`. Optional external Postgres via `DATABASE_URL` is experimental (migration/seed/TLS/backup behavior needs review before production use). Raw SQL, no ORM. Schema auto-migrates and seeds on first run. |
+| **Auth** | HMAC-signed session cookies, bcrypt password hashes, three staff roles (platform_admin, phc_admin, doctor). Patients are records with no account. |
+| **Storage** | Uploaded audio files are stored under `DATA_DIR/storage` and served via authenticated `/api/audio`. Demo clips under `public/demo/` are static assets. |
+| **Speech** | Recording a patient answer sends the clip to the local `asr` service: `whisper-small-vaani-kannada` (CTranslate2 int8) transcribes Kannada, `NLLB-200` int8 translates it to English, and a rule layer normalises rural and code-mixed clinical Kannada. Typed input still works. Kannada playback uses browser `speechSynthesis` (`lang="kn-IN"`) where available. |
+| **Messaging** | Delivery is preview-only in this demo. `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` are config/health flags; `approveAndSend` creates a delivery record but does not send over Telegram. |
+| **Deployment** | Single Docker service on port 3000. `docker compose up --build` is the demo setup. The app requires Docker at runtime. |
+
+---
 
 ## What is real, what is mocked
 
-| Real | Mocked (labelled on screen) |
-|------|----------------------------|
-| Four roles with server-side checks (platform_admin, phc_admin, doctor, patient) | Transcription: typed input or 3 scripted Kannada lines; `WHISPER_URL` optional → `src/app/doctor/actions.ts` `addSegment` |
-| Signed session cookies, bcrypt hashes | Kannada speech: browser voice, `lang="kn-IN"`; device dependent → `src/lib/format.ts` `speak()` |
-| Schema with RLS (see `db/001_schema.sql`), seeded on first run | Telegram delivery: recorded and previewed, not sent → `src/app/doctor/visit/[id]/VisitWorkspace.tsx` preview panel |
-| Consent gate, red flags, audio provenance, delivery records, reminders, support codes | |
+| Aspect | Real | Mocked / limited |
+|:--|:-----|:-------|
+| **Pipeline** | Three staff roles with server-side checks (platform_admin, phc_admin, doctor). Patients have no account. Audio files are stored. Facts, provenance chips, and care plans are stored in DB. | Facts come from rule-based extraction over the transcript (`src/lib/extractor.ts`), not from a model. Seeded demo facts also exist. |
+| **Speech** | Typed input or 3 scripted Kannada demo lines, used as a fallback when the ASR container is unavailable. Browser `speechSynthesis` may play Kannada (`lang="kn-IN"`) depending on device/browser. | Replay plays the linked audio segment, not exact word-level timestamps. |
+| **Delivery** | In-app phone preview and delivery record are written to DB. | No Telegram network send; `TELEGRAM_BOT_TOKEN`/chat config are not active delivery integrations. |
+| **Safety** | Confirmation gate, red-flag rules, audit/deletion behavior for sent visits, delivery records, reminders, and support codes exist in code/DB. | Confirmation is doctor attestation, not patient voice capture. Red-flag rules run on transcript text only. |
+
+> **The app should not make up facts.** In this demo, facts come from rule-based extraction over the transcript, from seeded demo data, or from doctor actions; verify behavior before making stronger claims.
+
+---
 
 ## Goals & Non-Goals
 
-**Goals:** Audio provenance on every clinical fact; Kannada voice confirmation gate before delivery; role-scoped data access; zero-key demo deployability.
+**Goals.** Keep recorded audio linked to facts where audio exists. Require an explicit confirmation step before marking a plan sent. Catch red-flag symptoms with deterministic transcript rules. Run the demo on one laptop with `docker compose up --build`. Keep the doctor workflow understandable in a short visit.
 
-**Non-Goals:** No diagnosis or medicine suggestion by the app; no ambient scribe (NHA selected EkaCare for that — see evidence); no OTP-based verification; no multi-language support in MVP (Kannada only).
+**Non-Goals.** No diagnosis. No app-generated medicine suggestions (medicine cards display doctor-entered or seeded data). No ambient AI voice scribe in this demo. No OTP flow. No multi-language MVP beyond Kannada; other languages are not designed for yet.
 
-## Alternatives considered
+---
 
-| Alternative | Rejected because |
-|-------------|------------------|
-| Translation-only app (English record → Kannada text) | Text is unreadable for low-literacy patients; no audio provenance; doesn't solve traceability |
-| Ambient AI scribe (auto-transcribe + auto-summarise) | NHA selected EkaCare for this; building one would duplicate national effort; auto-summary loses patient voice provenance |
-| Typed summary with manual Kannada entry | Requires doctor to write Kannada (most posted doctors have market-level Kannada at best); no audio link |
-| Cloud-only SaaS with external DB | Violates zero-budget/no-credits constraint; adds deployment friction for rural PHCs |
+## Alternatives Considered
+
+| Alternative | Why it was rejected for this demo |
+|:------------|:--------------------|
+| **Translation-only app** (Kannada -> English text) | Loses linked audio. A translation gives words, not replayable evidence. |
+| **Cloud-only SaaS with external DB** | Conflicts with the no-paid-API/no-cloud-credit demo constraint and makes judge setup harder. An external Postgres option exists, but it is experimental and not production-hardened. |
+| **Ambient AI scribe** (auto-listen, auto-summarise) | This demo focuses on review, confirmation, and patient-facing plan preview, not ambient scribing. Any comparison to NHA/EkaCare should include a specific source before being used as a strong claim. |
+| **Typed summary, no audio** | Faster to build, but removes replay/provenance. The source chip becomes a label with nothing behind it. |
+
+---
 
 ## The evidence
 
-| Source | Finding |
-|--------|---------|
-| Douglass et al., *Int J Emerg Med* 2021 | 106 Indian ED clinicians spoke on average 3.75 languages; **53% reported at least one critical incident** linked to poor communication |
-| arXiv 2512.10967, Nov 2025 | Clinical speech-to-text fails on code-mixed Kannada, with error gaps by speaker role and gender |
-| OPD studies | Consultations run about three minutes |
-| NHA (National Health Authority), Nov 2026 | Selected EkaCare for an ambient AI voice scribe — which is why this project deliberately does not build one |
+| Claim | Source | Finding | Notes |
+|:------|:-------|:--------|:------|
+| Medication errors at discharge | Douglass et al., *BMC Health Services Research*, 2022, n=106 | 53.64% of patients had >=1 discrepancy; pharmacist-led follow-up resolved them. | Use as motivation for medication-communication risk; not a SwasthVaani outcome study. |
+| Voice beats text in low literacy | *JMIR Formative Research*, 2025; peer-reviewed study, 2024 | Voice assistants preferred by older, lower-education, chronic-condition users. | Add DOI/URL before external submission if possible. |
+| Time pressure in PHC consults | Estimate / needs citation | Consultations can be very short, leaving little time for a second explanation. | Replace with a named study and setting. |
+| The scribe lane is taken | NHA / EkaCare, ABDM Microsite (citation needed) | Public reporting describes NHA selecting EkaCare for ambient scribe work. | Verify with primary source URL before using as a strong claim. |
+| Code-mixed speech is the real input | Bhasha-Abhijnaanam, arXiv 2512.10967, Dec 2025 | Code-mixed Kannada-English is a distinct recognition problem. | Verify exact venue/placement details before external submission. |
+
+---
 
 ## Risks & Mitigations
 
-| Risk | Mitigation |
-|------|------------|
-| STT accuracy on code-mixed Kannada | Transcription is typed or scripted in demo; real Whisper is optional (`WHISPER_URL`). Red flags use word-matching independent of STT quality. |
-| Browser TTS device variability | `speechSynthesis` with `lang="kn-IN"`; device-dependent. Replay of original audio always available as fallback. |
-| Single embedded Postgres scaling limit | pgLite for zero-config demo; optional external Postgres via `DATABASE_URL` for production. |
-| RLS correctness under code-scoped queries | RLS enabled on all tables with no public policies. Queries scoped by `clinic_id`/`doctor_id` in code. See `db/001_schema.sql`. |
-| Consent-gate bypass | `approveAndSend` server action checks `consent_confirmed` flag in DB before sending. Button disabled until voice confirmation. |
-| Data retention/privacy for patient audio | Audio stored locally (`./data`, `./storage`); no cloud upload in demo mode. Backup/restore not yet addressed (see operational notes). |
-| Doctor adoption | 3-minute consultation flow; buttons fill demo accounts; no typing required during demo. |
+| Risk | Impact | Mitigation / current state |
+|:-----|:-------|:-----------|
+| **STT accuracy on code-mixed Kannada** | Wrong transcript -> wrong fact | Local `whisper-small-vaani-kannada` plus a Kannada normalisation layer for rural and code-mixed speech; the doctor reviews and edits every fact before send. Red-flag rules are word-matching over the transcript, so a poor transcript can miss a flag. |
+| **Browser TTS device variability** | Kannada voice may be missing or low quality | `speechSynthesis` lang `kn-IN` is best-effort. Replay is available when a segment has stored audio; typed segments may have no audio. |
+| **Single embedded Postgres (PGlite)** | Not suited for multi-clinic concurrent writes | Sufficient for demo/single-machine use. `DATABASE_URL` external Postgres path exists but is experimental and needs migration/TLS/backup review. |
+| **Access-control correctness** | A missed scope check leaks data across clinics | RLS is enabled with no policies; server role bypasses RLS. Active control is code-scoped queries and role checks. This needs careful review before production use. |
+| **Confirmation bypass / misrepresentation** | Plan marked sent without proper patient understanding | `approveAndSend` checks `care_plans.confirmed_by_patient` via `canSendCarePlan`. In demo this is doctor attestation, not patient voice capture or plan-version binding. |
+| **Data retention / privacy** | Patient audio and health data on disk | Demo data is stored locally under `DATA_DIR` (Docker: `/data`). No Telegram network send in demo. Retention, backup/restore, and third-party egress policies are not production-ready. |
+
+---
 
 ## Where this goes
 
-| Phase | When | Target | Exit criteria |
-|-------|------|--------|---------------|
-| 1 | Month 1 | 2–3 PHCs near Tumakuru, 3–6 doctors, 10–20 patients | 9/10 patients can correctly repeat their instructions back; doctor can complete a visit in ≤5 min |
-| 2 | Months 2–4 | District health officer, 2 medical colleges, 40 clinics, 150 doctors | Comprehension audit ≥80%; zero critical incidents from communication failures |
-| 3 | Months 5–12 (contingent on Phase 1–2) | Karnataka-wide; Hindi and Telugu expansion if model reuse proves viable | Patient-reported comprehension ≥90%; support-code lookup time <30s |
+| Phase | Who it reaches | What has to be true before it ships |
+|:------|:---------------|:------------------------------------|
+| **Now — single PHC pilot** | 2-3 clinics near Tumakuru, ~10-20 patients | A doctor can finish a visit in a reasonable time. Patients can repeat key medicine instructions back. Critical incidents are tracked and reviewed. |
+| **Next — multi-clinic** | 10-15 clinics, 50+ doctors, shared PHC admin | Kannada flow validated first. Audit log export. Backup/restore tested. Access control and secret handling reviewed. |
+| **Later — public health** | Wider rollout | Offline-first on low-end Android, identity/integration work, and independent clinical safety review. Additional languages are not designed for yet. |
 
-## Success metrics
+---
 
-- **Primary:** Patient comprehension rate (can correctly repeat instructions) — target ≥90% by Phase 3.
-- **Secondary:** Visit completion time ≤5 min; zero communication-related critical incidents; support-code lookup <30s.
-- **Measurement:** Week 2 usability test; week 4 comprehension audit (structured interview); final exam at Phase 3 end.
+## Success metrics (aspirational pilot targets)
 
-## Cost (prototype)
+| Metric | Phase 1 target | How it could be measured |
+|:-------|:---------------|:-------------------------|
+| **Visit completion time** | <=5 min median (target) | Timestamp delta: visit created -> care plan marked sent |
+| **Patient comprehension** | >=80% can repeat key instructions (target) | Post-visit callback with defined script: medicine, timing, warning sign |
+| **Provenance coverage** | 100% of stored facts have a source chip | DB constraint/check: `source` is NOT NULL on `facts` |
+| **Confirmation integrity** | 0 plans marked sent without confirmation | Server/DB invariant: `approveAndSend` rejects unless `confirmed_by_patient` is true |
+| **Red-flag recall** | >=90% on seeded red-flag phrases (target) | Scripted test suite against `redflags.ts` with defined phrase set |
 
-| Item | Estimate |
-|------|----------|
-| Hosting (single container) | $0 (local/Docker) to ~$5/mo (cloud VM) |
-| Storage (audio per visit ~2MB, 100 visits) | ~$0.50/mo |
-| Optional Whisper (external API) | Pay-per-use; not required for demo |
-| Optional Telegram bot | Free (bot API) |
-| Headcount (pilot) | 1 developer + 1 clinical advisor (part-time) |
+Phase 2/3 targets should define denominators, collection windows, attribution method, and incident taxonomy before being treated as commitments.
+
+---
+
+## Cost (rough prototype estimates)
+
+| Item | Demo / Pilot | Phase 2 rough estimate |
+|:-----|:-------------|:-----------------------|
+| **Compute** | $0 on an existing laptop; small VPS cost varies by provider | Small VPS per clinic cluster; estimate pending workload measurement |
+| **Database** | $0 embedded PGlite for demo | Managed Postgres cost varies if adopted |
+| **Speech (Whisper)** | $0: self-hosted in the `asr` container on local CPU | Self-hosted or paid API cost depends on deployment choice |
+| **TTS** | $0 browser `speechSynthesis` where available | Browser-native where available; device quality varies |
+| **Messaging (Telegram)** | $0 in demo because no Telegram send is wired | Telegram/WhatsApp API costs depend on chosen channel and volume |
+| **Storage** | Local disk; per-visit audio size depends on recording length/format | Object-storage cost depends on retention and volume |
+
+Phase 1 demo is designed for no paid API/cloud-credit requirement. Validate all cost and resource estimates before external commitments.
+
+---
 
 ## Operational notes
 
-- **Data directory:** `./data/pg` (or `DATA_DIR`). Backup by copying this directory.
-- **Storage:** `./storage` for audio files.
-- **Build:** `npm run build` (Next.js standalone). Docker multi-stage build.
-- **Supported platforms:** Linux, macOS, Windows (Docker Desktop). Node 22+.
-- **Resource requirements:** ~512MB RAM, ~1GB disk for build + data.
+**Data directory.** In Docker, `DATA_DIR=/data`. The database lives in `/data/pg`, uploaded audio in `/data/storage`, and the session signing secret in `/data/.session_secret`. The Docker named volume `swasthvaani-data` mounts `/data`. Backups should include the full `DATA_DIR`. Copying a live database directory can be inconsistent; prefer stopping the container or taking a consistent DB export before backup.
+
+**Demo accounts.** All passwords are `swasth123`. The seed script creates them on first run and is idempotent; re-running `docker compose up --build` is safe. For a clean reset, use `docker compose down -v`.
+
+**Demo mode boundary.** This repo is a local demo with preview-only delivery and doctor attestation. Clinical deployment would require a separate consent/delivery design, verified egress, secret management, access-control review, backup/restore testing, and clinical safety review.
+
+**Supported platforms.** Any machine that runs Docker and Docker Compose v2. Expected on Linux and macOS; Windows via WSL2. No GPU, no external paid service, no required API key for the demo. Node 22+ is relevant only for development tooling; the app runtime requires Docker because of the `/.dockerenv` guard.
 
 ---
 
 <div align="center">
 
-*The record should be in her words, not someone's summary.*
+*Built for the Scaler × Wispr Flow Hackathon, 2026 — Healthcare track.*
 
 </div>

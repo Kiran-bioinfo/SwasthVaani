@@ -5,4 +5,13 @@ data
 storage
 .env
 .env.local
+.env*.local
 *.log
+.kilo
+pitch
+docs
+round-1
+scripts
+*_report.md
+*.tsbuildinfo
+docker-compose-docs.md
