@@ -26,7 +26,9 @@ cd SwasthVaani
 docker compose up --build
 ```
 
-> **First build takes a few minutes.** The `asr` image downloads and bakes the Kannada speech model and the translation model (~1.5 GB) so that inference is fast and works offline afterwards. Later builds reuse the layer. If you must build without that step, use `docker compose build --build-arg BAKE_MODELS=0 asr` — the service then downloads the models on its first request instead.
+> **First build takes a few minutes** (Node dependencies + the Next.js production build). The Kannada speech and translation models are **not** baked into the image, because that added several minutes to the build; the `asr` container downloads them in a background thread on first start and caches them in the `hf-cache` volume. The web app is usable immediately, `/health` reports `ready`, and a recording attempted before warm-up completes returns a clear "still warming up" message.
+>
+> For a stage demo where the very first recording must be instant, bake them once: `docker compose build --build-arg BAKE_MODELS=1 asr`.
 
 Open **http://localhost:3000**. The app is designed to run in Docker and exits outside Docker. It starts with no required API keys, no `.env` file, and no billing account. Optional `DATABASE_URL` can point to an external Postgres (experimental; see risks/operational notes). Kannada speech-to-text and Kannada-to-English translation run in the local `asr` service that Compose starts beside the app (faster-whisper + NLLB-200, CPU only, no API key); `WHISPER_URL` already points at it. Telegram sending is still preview-only: `TELEGRAM_BOT_TOKEN` is a health-check flag and no message leaves the machine.
 

@@ -25,7 +25,12 @@ services:
           path: ./next.config.ts
 
   asr:
-    build: ./asr
+    build:
+      context: ./asr
+      args:
+        # 0 = fast build, models warm in the background at startup (default).
+        # 1 = bake models into the image for an instant first recording.
+        BAKE_MODELS: ${BAKE_MODELS:-0}
     ports:
       # Host port 8010 on purpose: port 8000 is the default for local
       # OpenAI-compatible servers (vLLM etc.), so desktop tools probe it and

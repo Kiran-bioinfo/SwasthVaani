@@ -6,11 +6,13 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 import wave
 
 import ctranslate2
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from faster_whisper import WhisperModel
 from huggingface_hub import snapshot_download
 from pydantic import BaseModel
@@ -28,6 +30,13 @@ CPU_THREADS = min(4, max(2, os.cpu_count() or 4))
 _asr_model: WhisperModel | None = None
 _mt_translator: ctranslate2.Translator | None = None
 _mt_tokenizer = None
+
+# Models load in a background thread so uvicorn starts serving immediately.
+# /health reports readiness and /transcribe answers 503 while loading, which the
+# web app surfaces as "still warming up".
+_ready = threading.Event()
+_engine_lock = threading.Lock()
+_warm_thread: threading.Thread | None = None
 
 
 class CompatConverter(ctranslate2.converters.TransformersConverter):
@@ -66,32 +75,54 @@ def ensure_nllb_ct2() -> str:
 
 def get_engines():
     global _asr_model, _mt_translator, _mt_tokenizer
-    if _asr_model is None:
-        asr_dir = ensure_asr_ct2()
-        _asr_model = WhisperModel(
-            asr_dir,
-            device="cpu",
-            compute_type="int8",
-            cpu_threads=CPU_THREADS,
-        )
-    if _mt_translator is None or _mt_tokenizer is None:
-        nllb_dir = ensure_nllb_ct2()
-        try:
-            _mt_tokenizer = AutoTokenizer.from_pretrained(
-                NLLB_TOKENIZER_ID,
-                src_lang="kan_Knda",
-                local_files_only=True,
+    with _engine_lock:
+        if _asr_model is None:
+            asr_dir = ensure_asr_ct2()
+            _asr_model = WhisperModel(
+                asr_dir,
+                device="cpu",
+                compute_type="int8",
+                cpu_threads=CPU_THREADS,
             )
-        except Exception:
-            _mt_tokenizer = AutoTokenizer.from_pretrained(NLLB_TOKENIZER_ID, src_lang="kan_Knda")
-        _mt_translator = ctranslate2.Translator(
-            nllb_dir,
-            device="cpu",
-            compute_type="int8",
-            inter_threads=1,
-            intra_threads=CPU_THREADS,
-        )
+        if _mt_translator is None or _mt_tokenizer is None:
+            nllb_dir = ensure_nllb_ct2()
+            try:
+                _mt_tokenizer = AutoTokenizer.from_pretrained(
+                    NLLB_TOKENIZER_ID,
+                    src_lang="kan_Knda",
+                    local_files_only=True,
+                )
+            except Exception:
+                _mt_tokenizer = AutoTokenizer.from_pretrained(NLLB_TOKENIZER_ID, src_lang="kan_Knda")
+            _mt_translator = ctranslate2.Translator(
+                nllb_dir,
+                device="cpu",
+                compute_type="int8",
+                inter_threads=1,
+                intra_threads=CPU_THREADS,
+            )
     return _asr_model, _mt_translator, _mt_tokenizer
+
+
+def _warm_engines() -> None:
+    started = time.perf_counter()
+    try:
+        get_engines()
+        _ready.set()
+        print(f"[ASR] engines warm in {time.perf_counter() - started:.2f}s", flush=True)
+    except Exception as exc:  # noqa: BLE001 - never kill the server over a warm-up failure
+        print(f"[ASR] warm-up failed: {exc}", flush=True)
+
+
+def start_warmup() -> None:
+    """Load models in the background, once at a time."""
+    global _warm_thread
+    if _ready.is_set():
+        return
+    if _warm_thread is not None and _warm_thread.is_alive():
+        return
+    _warm_thread = threading.Thread(target=_warm_engines, name="warmup", daemon=True)
+    _warm_thread.start()
 
 
 ANATOMY = (
@@ -247,12 +278,8 @@ def translate_text(text: str, source: str = "kn", target: str = "en") -> str:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    started = time.perf_counter()
-    try:
-        get_engines()
-        print(f"[ASR] engines warm in {time.perf_counter() - started:.2f}s", flush=True)
-    except Exception as exc:
-        print(f"[ASR startup warning] lazy-load fallback: {exc}", flush=True)
+    # Never block startup: the container must accept /health right away.
+    start_warmup()
     yield
 
 
@@ -284,6 +311,7 @@ def favicon():
 def health():
     return {
         "ok": True,
+        "ready": _ready.is_set(),
         "asr_model": ASR_HF_MODEL,
         "mt_model": NLLB_TOKENIZER_ID,
         "engine": "ctranslate2-int8-clinical",
@@ -309,6 +337,20 @@ async def transcribe(request: Request):
     audio_bytes = await request.body()
     if not audio_bytes:
         raise HTTPException(status_code=400, detail="Empty audio body")
+
+    if not _ready.is_set():
+        # Keep retrying the warm-up if the first attempt failed.
+        start_warmup()
+        return JSONResponse(
+            status_code=503,
+            content={
+                "warming": True,
+                "text": "",
+                "en": "",
+                "silent": False,
+                "detail": "Models are still loading on first run.",
+            },
+        )
 
     with tempfile.NamedTemporaryFile(suffix=".webm", delete=False) as raw_f:
         raw_f.write(audio_bytes)
