@@ -32,7 +32,7 @@ docker compose up --build
 
 Open **http://localhost:3000**. The app is designed to run in Docker Compose, and also starts outside Docker with an embedded database for local development. It starts with no required API keys, no `.env` file, and no billing account. Optional `DATABASE_URL` can point to an external Postgres (experimental; see risks/operational notes). Kannada speech-to-text and Kannada-to-English translation run in the local `asr` service that Compose starts beside the app (faster-whisper + NLLB-200, CPU only, no API key); `WHISPER_URL` already points at it. Telegram sending is still preview-only: `TELEGRAM_BOT_TOKEN` is a health-check flag and no message leaves the machine.
 
-The app seeds itself with one clinic, four staff accounts, three patients, and one finished visit. The sign-in form is prefilled with `dr.arjun` / `swasth123`; other demo account names are shown as non-interactive chips.
+The app seeds itself with one clinic, four staff accounts, three patients, one finished visit, and three patient inbox replies (including one danger-flagged message) so the inbox screen is not empty. The sign-in form is prefilled with `dr.arjun` / `swasth123`; other demo account names are shown as non-interactive chips.
 
 | Step | Do this | What you should notice |
 |------|---------|------------------------|
@@ -41,9 +41,10 @@ The app seeds itself with one clinic, four staff accounts, three patients, and o
 | 3 | Delete a fact | It leaves the active briefing. For sent visits, an audit trace is kept; pre-send draft edits may not retain the same audit record. |
 | 4 | Press **Play it in Kannada**, then **She confirmed by voice**, then **Approve and send** | The send action stays locked until the doctor records confirmation. This is doctor attestation in the demo, not patient voice capture. |
 | 5 | Look at the phone preview on the right | Voice note, medicine cards, warning signs, a recheck reminder. In demo mode, marking sent creates a delivery record/preview; nothing is sent over Telegram. |
-| 6 | Sign out, then sign in as `phc1042`, then as `admin` | The PHC admin sees clinic/doctor information and counts. The platform admin can look up records by support code. The lookup returns record identifiers, status, and clinic/staff context; patient names are redacted from support lookup results. |
+| 6 | Open the doctor **Inbox** | Three seeded patient replies appear, including one danger-flagged message, so the reply-triage flow is visible without live Telegram. |
+| 7 | Sign out, then sign in as `phc1042`, then as `admin` | The PHC admin sees clinic/doctor information and counts. The platform admin can look up records by support code. The lookup returns record identifiers, status, and clinic/staff context; patient names are redacted from support lookup results. |
 
-**Demo accounts** (all password `swasth123`): `dr.arjun` (doctor), `dr.meena` (doctor), `phc1042` (PHC admin), `admin` (platform admin). A support code is a short lookup key (e.g., clinic, staff, patient, or visit code like `VS-20261125-0001`) used to locate a record.
+**Demo accounts** (all password `swasth123`): `dr.arjun` (doctor), `dr.meena` (doctor), `phc1042` (PHC admin), `admin` (platform admin). A support code is a short lookup key (e.g., clinic, staff, patient, or visit code like `VS-20261125-0001`) used to locate a record. Visit URLs use the visit code (for example `/doctor/visit/VS-20261125-0001`); older UUID visit links still resolve.
 
 ---
 
@@ -83,7 +84,7 @@ Audio/typed input -> transcript text -> facts -> doctor review -> red-flag rules
 
 | Layer | How it is built |
 |-------|-----------------|
-| **Web** | Next.js 15 (App Router) + React 19 + TypeScript. Server-rendered pages, server actions for most data mutations; audio upload uses `POST /api/audio`. |
+| **Web** | Next.js 16 (App Router) + React 19 + TypeScript. Server-rendered pages, server actions for most data mutations; audio upload uses `POST /api/audio`. |
 | **Database** | Embedded PGlite (Postgres in WASM) by default. In Docker, `DATA_DIR=/data`, database persists to `/data/pg`, audio to `/data/storage`, and session secret to `/data/.session_secret`. Optional external Postgres via `DATABASE_URL` is experimental (migration/seed/TLS/backup behavior needs review before production use). Raw SQL, no ORM. Schema auto-migrates and seeds on first run. |
 | **Auth** | HMAC-signed session cookies, bcrypt password hashes, three staff roles (platform_admin, phc_admin, doctor). Patients are records with no account. |
 | **Storage** | Uploaded audio files are stored under `DATA_DIR/storage` and served via authenticated `/api/audio`. Demo clips under `public/demo/` are static assets. |
