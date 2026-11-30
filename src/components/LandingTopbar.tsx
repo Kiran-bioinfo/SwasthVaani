@@ -15,15 +15,22 @@ export default function LandingTopbar() {
   return (
     <header className={`landing-topbar${scrolled ? " scrolled" : ""}`}>
       <div className="brand">
-        <span className="brand-mark">ಸ</span>
-        <span className="brand-name">SwasthVaani</span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/mark.svg" alt="" className="brand-mark" width={30} height={30} />
+        <span className="brand-lockup">
+          <span className="brand-name">SwasthVaani</span>
+          <span className="brand-tagline">Your words, our care</span>
+        </span>
       </div>
       <nav>
         <a href="#how-it-works">How it works</a>
         <a href="#safety">Clinical safety</a>
         <a href="#evidence">Evidence</a>
       </nav>
-      <a href="#sign-in" className="btn btn-primary btn-sm">Staff sign in</a>
+      <a href="#sign-in" className="btn btn-primary btn-sm">
+        <span>Staff sign in</span>
+        <span className="btn-arrow" aria-hidden="true">→</span>
+      </a>
     </header>
   );
 }

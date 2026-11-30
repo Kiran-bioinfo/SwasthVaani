@@ -600,7 +600,13 @@ export async function answerQuestion(questionId: string, visitId: string, answer
 
 export async function savePlan(
   visitId: string,
-  plan: { adviceEn: string; adviceKn: string; warningKn: string; recheckDays: number },
+  plan: {
+    adviceEn: string;
+    adviceKn: string;
+    warningKn: string;
+    recheckDays: number;
+    medicines?: { name: string; dose: string; times: string[]; days: number; pictogram?: string }[];
+  },
 ) {
   const doctor = await requireStaff("doctor");
   if (!isValidUuid(visitId)) throw new Error("Invalid visit");
@@ -618,18 +624,20 @@ export async function savePlan(
 
     const recheck =
       Number.isFinite(plan.recheckDays) && plan.recheckDays > 0 ? Math.trunc(plan.recheckDays) : null;
+    const medicinesJson = JSON.stringify(Array.isArray(plan.medicines) ? plan.medicines : []);
     await tx.query(
-      `insert into care_plans (visit_id, advice_en, advice_kn, warning_signs_kn, recheck_days, recheck_on)
-       values ($1,$2,$3,$4,$5, case when $5::int is null then null else current_date + $5::int end)
+      `insert into care_plans (visit_id, advice_en, advice_kn, warning_signs_kn, medicines, recheck_days, recheck_on)
+       values ($1,$2,$3,$4,$5::jsonb,$6, case when $6::int is null then null else current_date + $6::int end)
        on conflict (visit_id) do update set
          advice_en = excluded.advice_en,
          advice_kn = excluded.advice_kn,
          warning_signs_kn = excluded.warning_signs_kn,
+         medicines = excluded.medicines,
          recheck_days = excluded.recheck_days,
          recheck_on = excluded.recheck_on,
          confirmed_by_patient = false,
          confirmed_at = null`,
-      [visitId, plan.adviceEn, plan.adviceKn, plan.warningKn, recheck],
+      [visitId, plan.adviceEn, plan.adviceKn, plan.warningKn, medicinesJson, recheck],
     );
     await tx.query(
       `update visits set status = 'awaiting_confirm' where id = $1 and status <> 'sent'`,

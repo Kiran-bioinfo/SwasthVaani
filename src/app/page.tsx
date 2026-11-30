@@ -6,6 +6,8 @@ import Reveal from "@/components/Reveal";
 import LandingTopbar from "@/components/LandingTopbar";
 import FeatureShowcase from "@/components/FeatureShowcase";
 import FooterWordmark from "@/components/FooterWordmark";
+import FooterWaveform from "@/components/FooterWaveform";
+import LandingMotion from "@/components/LandingMotion";
 
 export default async function Home() {
   const staff = await currentStaff();
@@ -13,6 +15,7 @@ export default async function Home() {
 
   return (
     <>
+      <LandingMotion />
       <LandingTopbar />
 
       {/* ── Hero ── */}
@@ -21,8 +24,8 @@ export default async function Home() {
         <div className="hero-illus-wrap">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/hero-illustration.webp"
-            alt="Karnataka sunrise landscape — rolling paddy fields and hills leading to a rural health centre"
+            src="/hero-illustration.jpg"
+            alt="Rural Karnataka Primary Health Centre veranda — a village woman speaking Kannada to a doctor listening with a voice tablet"
             className="hero-illus-img"
           />
           <div className="hero-illus-fade" />
@@ -30,24 +33,24 @@ export default async function Home() {
 
         {/* Centred text block */}
         <div className="hero-text-block">
-          {/* Social proof pill */}
-          <div className="hero-pill">
-            Kannada-first · Voice-confirmed · Zero API keys
+          <div className="hero-tagline-highlight">
+            <span className="hero-tagline-dot" aria-hidden="true" />
+            <span>Your words, our care</span>
           </div>
 
           <h1 className="hero-duna-h1">
-            She speaks Kannada.<br />
-            The record keeps her voice.
+            Turn spoken Kannada into clinical records<br />
+            Send care plans back in her voice
           </h1>
 
-          <p className="hero-duna-sub">
-            SwasthVaani keeps her Kannada voice on every clinical fact and
-            confirms the care plan before it reaches her phone.
-          </p>
-
           <div className="hero-duna-actions">
-            <a href="#sign-in" className="btn-pill-dark">Try the seeded demo</a>
-            <a href="#how-it-works" className="btn-pill-outline">How it works</a>
+            <a href="#sign-in" className="btn-pill-dark">
+              <span>Try the seeded demo</span>
+              <span className="btn-arrow" aria-hidden="true">→</span>
+            </a>
+            <a href="#how-it-works" className="btn-pill-outline">
+              <span>How it works</span>
+            </a>
           </div>
         </div>
       </section>
@@ -83,6 +86,28 @@ export default async function Home() {
           </Reveal>
         </div>
       </section>
+
+      {/* ── Clinical ticker ribbon ── */}
+      <div className="ticker-band" aria-hidden="true">
+        <div className="ticker-track">
+          {[0, 1].map((dup) => (
+            <div key={dup} className="ticker-group">
+              <span>Your words, our care</span>
+              <span className="ticker-dot" />
+              <span className="kn">ಕನ್ನಡ ಧ್ವನಿ</span>
+              <span className="ticker-dot" />
+              <span>100% Offline Kannada ASR</span>
+              <span className="ticker-dot" />
+              <span>Audio Provenance on Every Fact</span>
+              <span className="ticker-dot" />
+              <span>Zero API Keys</span>
+              <span className="ticker-dot" />
+              <span>Voice-Confirmed Care Plans</span>
+              <span className="ticker-dot" />
+            </div>
+          ))}
+        </div>
+      </div>
 
       {/* ── Feature showcase ── */}
       <section className="band showcase-band" id="how-it-works">
@@ -149,7 +174,7 @@ export default async function Home() {
             </div>
           </Reveal>
           <Reveal delay={80}>
-            <div className="card" style={{ padding: 28 }}>
+            <div className="card sign-in-card" style={{ padding: 28 }}>
               <div className="stack" style={{ gap: 18 }}>
                 <div>
                   <div className="eyebrow">Clinic sign in</div>
@@ -166,17 +191,25 @@ export default async function Home() {
       </section>
 
       {/* ── Footer ── */}
-      <footer className="footer-duna">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/footer-illustration.webp"
-          alt="Rural Karnataka dusk landscape"
-          className="footer-duna-bg"
-        />
-        <div className="footer-duna-scrim" />
+      <footer className="footer-brand">
+        <div className="footer-brand-inner">
+          {/* Top CTA row */}
+          <div className="footer-brand-cta">
+            <h2 className="footer-brand-headline">
+              Your words, <span className="footer-brand-accent">our care</span><br />
+              Built for every rural PHC
+            </h2>
+            <a href="#sign-in" className="footer-brand-btn">
+              <span>Try the seeded demo</span>
+              <span className="btn-arrow" aria-hidden="true">→</span>
+            </a>
+          </div>
 
-        <div className="footer-duna-inner">
-          <div className="footer-duna-cols">
+          {/* Interactive live voice waveform divider */}
+          <FooterWaveform />
+
+          {/* Links grid */}
+          <div className="footer-brand-cols">
             <div>
               <div className="footer-col-title">Product</div>
               <a href="#how-it-works">Audio provenance</a>
@@ -203,18 +236,46 @@ export default async function Home() {
             </div>
           </div>
 
-          <FooterWordmark />
+          {/* Giant Logo + Interactive SwasthVaani lockup */}
+          <div className="footer-brand-lockup">
+            <svg
+              className="footer-brand-emblem"
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 64 64"
+              fill="none"
+              aria-hidden="true"
+            >
+              <rect width="64" height="64" rx="16" fill="#f7f4ed" />
+              <text
+                x="27"
+                y="45"
+                textAnchor="middle"
+                fontFamily="'Noto Sans Kannada', 'Nirmala UI', 'Tunga', Georgia, serif"
+                fontSize="36"
+                fontWeight="600"
+                fill="#0d5b52"
+              >
+                ಸ
+              </text>
+              <path
+                d="M41.5 16.5 A14 14 0 0 1 48 28.5"
+                stroke="#b86f1c"
+                strokeWidth="3.8"
+                strokeLinecap="round"
+              />
+              <path
+                d="M44.5 11.5 A20 20 0 0 1 53.5 29"
+                stroke="#b86f1c"
+                strokeWidth="3.8"
+                strokeLinecap="round"
+              />
+            </svg>
+            <FooterWordmark />
+          </div>
 
-          <div className="footer-duna-bottom">
-            <div className="row" style={{ gap: 10 }}>
-              <span className="brand-mark" style={{ width: 22, height: 22, fontSize: 12, borderRadius: 6 }}>ಸ</span>
-              <span>© 2026 SwasthVaani · Scaler &amp; Wispr Flow Hackathon</span>
-            </div>
-            <div className="row" style={{ gap: 14, flexWrap: "wrap" }}>
-              <span>No diagnosis. No medicine suggestion.</span>
-              <span>·</span>
-              <span className="mono" style={{ fontSize: 11.5 }}>Docker-only · Embedded Postgres</span>
-            </div>
+          {/* Bottom copyright */}
+          <div className="footer-brand-bottom">
+            <span>© 2026 SwasthVaani · Your words, our care · No diagnosis. No medicine suggestion.</span>
           </div>
         </div>
       </footer>

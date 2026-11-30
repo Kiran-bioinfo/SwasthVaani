@@ -99,7 +99,7 @@ export default async function InboxPage() {
             <div className="card-head">
               <h2>Messages</h2>
               <span style={{ flex: 1 }} />
-              <span className="chip">{messages.length}</span>
+              <span className="mono small muted">{messages.length}</span>
             </div>
             <div>
               {messages.map((m) => (
@@ -110,7 +110,7 @@ export default async function InboxPage() {
                     gridTemplateColumns: "1fr auto",
                     background: m.status === "new" ? "rgba(13, 91, 82, 0.025)" : undefined,
                     borderLeft: m.danger_flag ? "3px solid var(--red)" : m.status === "new" ? "3px solid var(--teal)" : "3px solid transparent",
-                    paddingLeft: 17,
+                    paddingLeft: 16,
                   }}
                 >
                   <div>

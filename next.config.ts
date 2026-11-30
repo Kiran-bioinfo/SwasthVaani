@@ -7,7 +7,6 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/**": ["./db/**/*"],
   },
-  eslint: { ignoreDuringBuilds: true },
 };
 
 export default nextConfig;

@@ -34,7 +34,7 @@ export async function createDoctor(formData: FormData) {
   const passwordHash = await bcrypt.hash(password, 10);
   const db = await getDb();
 
-  const outcome = await db.tx<{ ok: true } | { ok: false; error: string }>(async (tx) => {
+  const outcome = await db.tx<{ ok: true; code: string } | { ok: false; error: string }>(async (tx) => {
     const [clinic] = await tx.query<{ code: string }>(`select code from clinics where id = $1`, [clinicId]);
     if (!clinic) return { ok: false, error: "Clinic not found." };
 
@@ -51,17 +51,18 @@ export async function createDoctor(formData: FormData) {
     );
     let seat = maxSeat.n + 1;
 
-    let inserted = false;
+    let assignedCode: string | null = null;
     for (let attempt = 0; attempt < 5; attempt++) {
       await tx.exec("savepoint sp_doctor");
+      const candidateCode = doctorCode(clinic.code, seat);
       try {
         await tx.query(
           `insert into staff (code, clinic_id, role, full_name, username, password_hash, created_by)
            values ($1,$2,'doctor',$3,$4,$5,$6)`,
-          [doctorCode(clinic.code, seat), clinicId, name, username, passwordHash, admin.id],
+          [candidateCode, clinicId, name, username, passwordHash, admin.id],
         );
         await tx.exec("release savepoint sp_doctor");
-        inserted = true;
+        assignedCode = candidateCode;
         break;
       } catch (err) {
         await tx.exec("rollback to savepoint sp_doctor");
@@ -76,7 +77,7 @@ export async function createDoctor(formData: FormData) {
       }
     }
 
-    if (!inserted) {
+    if (!assignedCode) {
       return { ok: false, error: "Could not allocate a doctor code. Please try again." };
     }
 
@@ -86,14 +87,16 @@ export async function createDoctor(formData: FormData) {
       [admin.id, admin.role, clinicId],
     );
 
-    return { ok: true };
+    return { ok: true, code: assignedCode };
   });
 
   if (!outcome.ok) {
     redirect("/phc?error=" + encodeURIComponent(outcome.error));
   }
   revalidatePath("/phc");
-  redirect("/phc");
+  redirect(
+    `/phc?created=${encodeURIComponent(outcome.code)}&username=${encodeURIComponent(username)}`,
+  );
 }
 
 export async function createClinic(formData: FormData) {
@@ -113,7 +116,9 @@ export async function createClinic(formData: FormData) {
   const passwordHash = await bcrypt.hash(password, 10);
   const db = await getDb();
 
-  const outcome = await db.tx<{ ok: true } | { ok: false; error: string }>(async (tx) => {
+  const outcome = await db.tx<
+    { ok: true; clinicCode: string; adminCode: string } | { ok: false; error: string }
+  >(async (tx) => {
     const [existingUser] = await tx.query<{ id: string }>(
       `select id from staff where lower(username) = lower($1)`,
       [username],
@@ -126,10 +131,13 @@ export async function createClinic(formData: FormData) {
     );
     let seq = maxClinic.n + 1;
     let clinicId: string | null = null;
+    let assignedClinicCode = "";
+    let assignedAdminCode = "";
 
     for (let attempt = 0; attempt < 5; attempt++) {
       await tx.exec("savepoint sp_clinic");
       const code = phcCode(seq);
+      const admCode = adminCode(code);
       try {
         const [clinic] = await tx.query<{ id: string }>(
           `insert into clinics (code, name, district) values ($1,$2,$3) returning id`,
@@ -138,10 +146,12 @@ export async function createClinic(formData: FormData) {
         await tx.query(
           `insert into staff (code, clinic_id, role, full_name, username, password_hash, created_by)
            values ($1,$2,'phc_admin',$3,$4,$5,$6)`,
-          [adminCode(code), clinic.id, `${name} manager`, username, passwordHash, platform.id],
+          [admCode, clinic.id, `${name} manager`, username, passwordHash, platform.id],
         );
         await tx.exec("release savepoint sp_clinic");
         clinicId = clinic.id;
+        assignedClinicCode = code;
+        assignedAdminCode = admCode;
         break;
       } catch (err) {
         await tx.exec("rollback to savepoint sp_clinic");
@@ -166,12 +176,14 @@ export async function createClinic(formData: FormData) {
       [platform.id, clinicId],
     );
 
-    return { ok: true };
+    return { ok: true, clinicCode: assignedClinicCode, adminCode: assignedAdminCode };
   });
 
   if (!outcome.ok) {
     redirect("/platform?error=" + encodeURIComponent(outcome.error));
   }
   revalidatePath("/platform");
-  redirect("/platform");
+  redirect(
+    `/platform?created=${encodeURIComponent(outcome.clinicCode)}&admin=${encodeURIComponent(outcome.adminCode)}&username=${encodeURIComponent(username)}`,
+  );
 }

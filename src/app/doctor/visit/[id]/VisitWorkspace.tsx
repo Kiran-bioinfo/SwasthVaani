@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import PageFoot from "@/components/PageFoot";
+import PatientAppSim from "@/components/PatientAppSim";
 import {
   addFact,
   addSegment,
@@ -102,6 +104,38 @@ export default function VisitWorkspace({
   const [adviceKn, setAdviceKn] = useState(plan?.advice_kn ?? "");
   const [warningKn, setWarningKn] = useState(plan?.warning_signs_kn ?? "");
   const [recheck, setRecheck] = useState(plan?.recheck_days ?? 3);
+  const [medicines, setMedicines] = useState<Medicine[]>(plan?.medicines ?? []);
+  const [medName, setMedName] = useState("");
+  const [medDose, setMedDose] = useState("");
+  const [medDays, setMedDays] = useState(3);
+  const [medTimes, setMedTimes] = useState<string[]>(["morning", "night", "after food"]);
+  const [timingOpen, setTimingOpen] = useState(false);
+
+  const TIMING_OPTIONS = [
+    { value: "morning", label: "Morning (8:00 AM)" },
+    { value: "afternoon", label: "Afternoon (1:00 PM)" },
+    { value: "night", label: "Night (8:00 PM)" },
+    { value: "before food", label: "Before food" },
+    { value: "after food", label: "After food" },
+  ];
+
+  function toggleMedTime(val: string) {
+    setMedTimes((prev) => (prev.includes(val) ? prev.filter((x) => x !== val) : [...prev, val]));
+  }
+
+  function addMedicineRow() {
+    const name = medName.trim();
+    const dose = medDose.trim() || "1 tablet";
+    if (!name) return;
+    const times = medTimes.length > 0 ? medTimes : ["morning"];
+    setMedicines((prev) => [
+      ...prev,
+      { name, dose, times, days: Math.max(1, medDays || 1), pictogram: "tablet" },
+    ]);
+    setMedName("");
+    setMedDose("");
+    setTimingOpen(false);
+  }
 
   const flags = facts.filter((f) => f.is_red_flag);
   const understood = facts.filter((f) => !f.is_red_flag);
@@ -461,15 +495,15 @@ export default function VisitWorkspace({
             </div>
             <div className="card-body">
               {utterances.length === 0 ? (
-                <div className="empty" style={{ marginBottom: 14 }}>
+                <div className="empty" style={{ marginBottom: 16 }}>
                   Nothing recorded yet. Press record and hand the device to the patient.
                 </div>
               ) : (
                 <div style={{ marginBottom: 16 }}>
                   {utterances.map((u) => (
                     <div key={u.id} className="segment">
-                      <div className="row-between" style={{ marginBottom: 6 }}>
-                        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                      <div className="row-between" style={{ marginBottom: 8 }}>
+                        <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                           <span className="chip">{u.seq}</span>
                           <span className="tiny muted">{u.kind}</span>
                           {u.confidence !== null && u.confidence < 0.85 ? (
@@ -603,15 +637,14 @@ export default function VisitWorkspace({
                   <textarea id="en" value={en} onChange={(e) => setEn(e.target.value)} placeholder="I have stomach pain" />
                 </div>
 
-                <div className="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-                  <span className="chip">demo</span>
-                  <span className="tiny muted">Load sample lines</span>
+                <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                  <span className="tiny muted">Sample lines</span>
                   {DEMO_LINES.map((line, i) => (
                     <button
                       key={i}
                       type="button"
                       className="btn btn-ghost btn-sm"
-                      style={{ padding: "2px 8px", fontSize: 11.5 }}
+                      style={{ padding: "4px 10px", fontSize: 12 }}
                       onClick={() => { setAudioWarning(null); setKn(line.kn); setEn(line.en); }}
                     >
                       {i + 1}
@@ -635,7 +668,7 @@ export default function VisitWorkspace({
           </section>
           <div className="step-nav">
             <span />
-            <button type="button" className="btn btn-primary" onClick={() => setStep("review")}>
+            <button type="button" className="btn" onClick={() => setStep("review")}>
               Next: Review &amp; Follow-up
             </button>
           </div>
@@ -728,7 +761,7 @@ export default function VisitWorkspace({
               <form
                 ref={addFactFormRef}
                 className="row"
-                style={{ gap: 8 }}
+                style={{ gap: 8, flexWrap: "wrap" }}
                 action={(formData) => {
                   const label = String(formData.get("label") || "");
                   const value = String(formData.get("value") || "");
@@ -739,8 +772,8 @@ export default function VisitWorkspace({
                   });
                 }}
               >
-                <input name="label" placeholder="label, e.g. allergy" style={{ maxWidth: 170 }} />
-                <input name="value" placeholder="what the patient said" />
+                <input name="label" placeholder="label, e.g. allergy" style={{ flex: "1 1 130px", minWidth: 0 }} />
+                <input name="value" placeholder="what the patient said" style={{ flex: "2 1 160px", minWidth: 0 }} />
                 <button className="btn btn-sm" type="submit" disabled={pending}>Add</button>
               </form>
             </div>
@@ -797,8 +830,8 @@ export default function VisitWorkspace({
                 <input
                   value={customQuestionEn}
                   onChange={(e) => setCustomQuestionEn(e.target.value)}
-                  placeholder="Ask a follow-up in English (auto-translated to Kannada)..."
-                  style={{ flex: 1, minWidth: 220 }}
+                  placeholder="Ask in English (auto-translated to Kannada)"
+                  style={{ flex: "1 1 180px", minWidth: 0 }}
                 />
                 <button
                   type="button"
@@ -867,6 +900,114 @@ export default function VisitWorkspace({
                 <input id="warning" value={warningKn} onChange={(e) => setWarningKn(e.target.value)} className="kn"
                   placeholder="ತೀವ್ರ ನೋವು, ರಕ್ತ ವಾಂತಿ, ಪ್ರಜ್ಞೆ ತಪ್ಪಿದರೆ ತಕ್ಷಣ ಬನ್ನಿ." />
               </div>
+
+              {/* Prescribed medicines builder (feeds deterministic Patient App reminders) */}
+              <div className="med-builder">
+                <div className="row-between" style={{ marginBottom: 8 }}>
+                  <span className="small strong">Prescribed medicines</span>
+                  <span className="tiny muted">Directly generates offline patient reminders</span>
+                </div>
+
+                {medicines.length > 0 ? (
+                  <div className="stack" style={{ gap: 6, marginBottom: 12 }}>
+                    {medicines.map((m, idx) => (
+                      <div key={idx} className="med-builder-row">
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div className="small strong">{m.name}</div>
+                          <div className="tiny muted">
+                            {m.dose} · {m.times.join(", ")} · {m.days} days
+                          </div>
+                        </div>
+                        {canEditCarePlan(visit.status) ? (
+                          <button
+                            type="button"
+                            className="iconbtn"
+                            aria-label={`Remove ${m.name}`}
+                            onClick={() => setMedicines((prev) => prev.filter((_, i) => i !== idx))}
+                          >
+                            ✕
+                          </button>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+
+                {canEditCarePlan(visit.status) ? (
+                  <div className="stack" style={{ gap: 8 }}>
+                    <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                      <input
+                        type="text"
+                        value={medName}
+                        onChange={(e) => setMedName(e.target.value)}
+                        placeholder="Medicine name (e.g. Paracetamol 500mg)"
+                        style={{ flex: "2 1 180px" }}
+                      />
+                      <input
+                        type="text"
+                        value={medDose}
+                        onChange={(e) => setMedDose(e.target.value)}
+                        placeholder="Dose (e.g. 1 tablet)"
+                        style={{ flex: "1 1 110px" }}
+                      />
+                      <input
+                        type="number"
+                        min={1}
+                        max={90}
+                        value={medDays}
+                        onChange={(e) => setMedDays(Number(e.target.value))}
+                        aria-label="Days"
+                        title="Days"
+                        style={{ width: 72 }}
+                      />
+                    </div>
+
+                    {/* Slide-down multi-select timing & food dropdown */}
+                    <div className="timing-dropdown">
+                      <button
+                        type="button"
+                        className="timing-trigger"
+                        onClick={() => setTimingOpen((o) => !o)}
+                        aria-expanded={timingOpen}
+                      >
+                        <span className="small">
+                          {medTimes.length > 0 ? medTimes.join(" · ") : "Select timing & food schedule"}
+                        </span>
+                        <span className="tiny muted">{timingOpen ? "▴" : "▾"}</span>
+                      </button>
+                      <div className={`timing-panel${timingOpen ? " is-open" : ""}`}>
+                        <div className="timing-panel-inner">
+                          {TIMING_OPTIONS.map((opt) => {
+                            const active = medTimes.includes(opt.value);
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                className={`timing-opt${active ? " is-selected" : ""}`}
+                                onClick={() => toggleMedTime(opt.value)}
+                              >
+                                <span>{active ? "✓" : "+"}</span>
+                                <span>{opt.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={!medName.trim()}
+                      onClick={addMedicineRow}
+                      style={{ alignSelf: "flex-start" }}
+                    >
+                      + Add medicine to prescription
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+
               <div className="row" style={{ gap: 12 }}>
                 <div className="field" style={{ maxWidth: 160 }}>
                   <label htmlFor="recheck">Recheck in days</label>
@@ -879,7 +1020,13 @@ export default function VisitWorkspace({
                   disabled={pending || !canEditCarePlan(visit.status)}
                   onClick={() =>
                     start(async () => {
-                      await savePlan(visit.id, { adviceEn, adviceKn, warningKn, recheckDays: recheck });
+                      await savePlan(visit.id, {
+                        adviceEn,
+                        adviceKn,
+                        warningKn,
+                        recheckDays: recheck,
+                        medicines,
+                      });
                       router.refresh();
                     })
                   }
@@ -929,74 +1076,35 @@ export default function VisitWorkspace({
         {step === "plan" ? (
         <div className="stack preview-sticky" style={{ gap: 12 }}>
           <div className="row-between">
-            <div className="eyebrow">What reaches the patient&apos;s phone</div>
-            <span className={`chip ${delivery ? "chip-green" : ""}`}>
-              {delivery ? delivery.status : "not sent"}
-            </span>
-          </div>
-
-          <div className="phone">
-            <div className="phone-top">
-              <div className="phone-avatar">ಸ</div>
-              <div>
-                <div className="small strong">SwasthVaani</div>
-                <div className="tiny" style={{ opacity: 0.75 }}>{visit.clinic_code}</div>
-              </div>
-            </div>
-            <div className="phone-body">
-              <div className="bubble">
-                <div className="kn small">ನಮಸ್ಕಾರ {visit.patient_name} ಅವರೇ</div>
-                <div className="tiny muted" style={{ marginTop: 2 }}>ಇಂದಿನ ಭೇಟಿಯ ವಿವರ</div>
-              </div>
-
-              <div className="bubble">
-                <div className="voice-note">
-                  <span style={{ fontSize: 15 }}>▶</span>
-                  <div className="voice-bars">
-                    {[8, 14, 20, 12, 18, 9, 16, 11, 19, 7, 13, 17].map((h, i) => (
-                      <i key={i} style={{ height: h }} />
-                    ))}
-                  </div>
-                  <span className="tiny muted">0:38</span>
-                </div>
-                <div className="bubble-time">ಕನ್ನಡ ಧ್ವನಿ ಸಂದೇಶ</div>
-              </div>
-
-              {(plan?.medicines ?? []).map((m, i) => (
-                <div className="med-card" key={i}>
-                  <div className="picto">{m.pictogram === "sachet" ? "◍" : "◉"}</div>
-                  <div>
-                    <div className="small strong">{m.name}</div>
-                    <div className="tiny muted">{m.dose}</div>
-                    <div className="tiny muted">{m.times.join(", ")} · {m.days} days</div>
-                  </div>
-                </div>
-              ))}
-              {(plan?.medicines ?? []).length > 0 ? (
-                <div className="tiny muted" style={{ textAlign: "center" }}>
-                  Medicine cards show doctor-entered or seeded medicines. The app does not generate new suggestions.
-                </div>
-              ) : null}
-
-              {warningKn ? (
-                <div className="bubble" style={{ borderLeft: "3px solid var(--red)" }}>
-                  <div className="kn small">{warningKn}</div>
-                  <div className="bubble-time">ಎಚ್ಚರಿಕೆ</div>
-                </div>
-              ) : null}
-
-              <div className="bubble bubble-out" style={{ padding: 0, overflow: "hidden" }}>
-                <div style={{ background: "#0d5b52", color: "#fff", padding: "10px 12px", textAlign: "center" }}>
-                  <div className="kn small">ಹೌದು, ಇದು ನಾನು</div>
-                  <div className="tiny" style={{ opacity: 0.8 }}>tap to confirm this number</div>
-                </div>
-              </div>
-
-              <div className="tiny muted" style={{ textAlign: "center", marginTop: "auto" }}>
-                Support: quote <span className="mono">{visit.patient_code}</span>
-              </div>
+            <div className="eyebrow">SwasthVaani Patient App (Offline)</div>
+            <div className="row" style={{ gap: 8 }}>
+              <span className={`chip ${delivery ? "chip-green" : ""}`}>
+                {delivery ? delivery.status : "not sent"}
+              </span>
+              <Link
+                href={`/patient?visit=${encodeURIComponent(visit.code)}`}
+                target="_blank"
+                className="btn btn-ghost btn-sm"
+              >
+                Open full screen ↗
+              </Link>
             </div>
           </div>
+
+          <PatientAppSim
+            visitId={visit.id}
+            visitCode={visit.code}
+            clinicCode={visit.clinic_code}
+            patientName={visit.patient_name}
+            patientCode={visit.patient_code}
+            adviceKn={adviceKn}
+            adviceEn={adviceEn}
+            warningKn={warningKn}
+            medicines={medicines}
+            recheckDays={recheck}
+            confirmedInitial={Boolean(plan?.confirmed_by_patient)}
+            factsSummary={understood.map((f) => (f.value ? `${f.label}: ${f.value}` : f.label))}
+          />
 
           {plan?.recheck_days ? (
             <div className="card card-pad">

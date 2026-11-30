@@ -21,10 +21,10 @@ type DoctorRow = {
 export default async function PhcHome({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; created?: string; username?: string }>;
 }) {
   const admin = await requireStaff("phc_admin");
-  const { error } = await searchParams;
+  const { error, created, username } = await searchParams;
   const db = await getDb();
 
   const [clinic] = await db.query<{ name: string; code: string; district: string | null }>(
@@ -70,7 +70,19 @@ export default async function PhcHome({
           }
         />
 
-        {error ? <div className="banner banner-saffron small" style={{ marginBottom: 18 }}>{error}</div> : null}
+        {error ? <div className="banner banner-saffron small" style={{ marginBottom: 16 }}>{error}</div> : null}
+        {created ? (
+          <div className="banner banner-teal small" style={{ marginBottom: 16 }}>
+            <strong>Doctor account created.</strong>{" "}
+            Code: <span className="mono strong">{created}</span>
+            {username ? (
+              <>
+                {" "}· Username: <span className="mono strong">{username}</span>
+              </>
+            ) : null}{" "}
+            — ready to sign in immediately with the temporary password you entered.
+          </div>
+        ) : null}
 
         <div className="stats">
           <div className="stat">

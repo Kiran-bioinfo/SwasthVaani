@@ -23,9 +23,8 @@ export default function Shell({
     <>
       <header className="topbar">
         <Link href="/" className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            ಸ
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/mark.svg" alt="" className="brand-mark" width={30} height={30} aria-hidden="true" />
           <span className="brand-name">SwasthVaani</span>
         </Link>
 

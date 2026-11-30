@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { requireStaff } from "@/lib/auth";
 
@@ -24,10 +25,10 @@ type Hit = { kind: string; code: string; label: string; detail: string };
 export default async function PlatformHome({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; error?: string }>;
+  searchParams: Promise<{ q?: string; error?: string; created?: string; admin?: string; username?: string }>;
 }) {
   const platform = await requireStaff("platform_admin");
-  const { q, error } = await searchParams;
+  const { q, error, created, admin: createdAdmin, username } = await searchParams;
   const db = await getDb();
 
   const clinics = await db.query<ClinicRow>(
@@ -99,7 +100,24 @@ export default async function PlatformHome({
           }
         />
 
-        {error ? <div className="banner banner-saffron small" style={{ marginBottom: 18 }}>{error}</div> : null}
+        {error ? <div className="banner banner-saffron small" style={{ marginBottom: 16 }}>{error}</div> : null}
+        {created ? (
+          <div className="banner banner-teal small" style={{ marginBottom: 16 }}>
+            <strong>Clinic and admin created.</strong>{" "}
+            Clinic: <span className="mono strong">{created}</span>
+            {createdAdmin ? (
+              <>
+                {" "}· Admin code: <span className="mono strong">{createdAdmin}</span>
+              </>
+            ) : null}
+            {username ? (
+              <>
+                {" "}· Username: <span className="mono strong">{username}</span>
+              </>
+            ) : null}{" "}
+            — ready to sign in immediately.
+          </div>
+        ) : null}
 
         <div className="stats">
           <div className="stat">
@@ -125,7 +143,7 @@ export default async function PlatformHome({
               <div className="card-head">
                 <h2>Clinics</h2>
                 <span style={{ flex: 1 }} />
-                <span className="chip">{clinics.length}</span>
+                <span className="mono small muted">{clinics.length}</span>
               </div>
               <div className="table-wrap">
                 <table>
@@ -167,12 +185,17 @@ export default async function PlatformHome({
                   <input
                     name="q"
                     defaultValue={q ?? ""}
-                    placeholder="Paste any code: PHC-, ADM-, DR-, PT-, VS-"
+                    placeholder="Search code (PHC-, DR-, PT-, VS-)"
                     style={{ flex: 1 }}
                   />
                   <button className="btn" type="submit">
                     Find
                   </button>
+                  {q ? (
+                    <Link href="/platform" className="btn btn-ghost">
+                      Clear
+                    </Link>
+                  ) : null}
                 </form>
                 <p className="hint">
                   The code is not advertised to the patient. It is printed on the visit slip and the care plan footer, so
@@ -181,7 +204,7 @@ export default async function PlatformHome({
 
                 {q ? (
                   hits.length === 0 ? (
-                    <div className="empty" style={{ padding: "22px 16px" }}>
+                    <div className="empty" style={{ padding: "24px 16px" }}>
                       <div className="empty-title" style={{ fontSize: 15 }}>No records match that code</div>
                       <div className="empty-line">Try the clinic, staff, patient, or visit code printed on the slip.</div>
                     </div>
@@ -191,7 +214,7 @@ export default async function PlatformHome({
                         <tbody>
                           {hits.map((h, i) => (
                             <tr key={i}>
-                              <td style={{ width: 70 }}>
+                              <td style={{ width: 72 }}>
                                 <span className="chip">{h.kind}</span>
                               </td>
                               <td className="mono tiny">{h.code}</td>
@@ -250,25 +273,27 @@ export default async function PlatformHome({
               <div className="card-head">
                 <h2>Recent activity</h2>
               </div>
-              <table>
-                <tbody>
-                  {audit.map((a, i) => (
-                    <tr key={i}>
-                      <td>
-                        <div className="mono tiny strong">{a.action}</div>
-                        <div className="tiny muted">
-                          {a.actor ?? "system"}
-                          {a.clinic ? ` · ${a.clinic}` : ""}
-                        </div>
-                      </td>
-                      <td className="small">{a.entity}</td>
-                      <td className="tiny muted" style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                        {new Date(a.at).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" })}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="table-wrap">
+                <table>
+                  <tbody>
+                    {audit.map((a, i) => (
+                      <tr key={i}>
+                        <td>
+                          <div className="mono tiny strong">{a.action}</div>
+                          <div className="tiny muted">
+                            {a.actor ?? "system"}
+                            {a.clinic ? ` · ${a.clinic}` : ""}
+                          </div>
+                        </td>
+                        <td className="small">{a.entity}</td>
+                        <td className="tiny muted" style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                          {new Date(a.at).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" })}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </section>
           </div>
         </div>

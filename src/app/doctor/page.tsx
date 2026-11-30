@@ -69,16 +69,13 @@ export default async function DoctorHome({
             </>
           }
           aside={
-            <>
-              <span className="chip chip-teal">demo</span>
-              <Link href={`/doctor/visit/${DEMO.visitCode}`} className="btn btn-ghost btn-sm">
-                Open the seeded visit
-              </Link>
-            </>
+            <Link href={`/doctor/visit/${DEMO.visitCode}`} className="btn btn-ghost btn-sm">
+              Open the seeded visit
+            </Link>
           }
         />
 
-        {error ? <div className="banner banner-saffron small" style={{ marginBottom: 18 }}>{error}</div> : null}
+        {error ? <div className="banner banner-saffron small" style={{ marginBottom: 16 }}>{error}</div> : null}
 
         <div className="stats">
           <div className="stat">
@@ -103,7 +100,7 @@ export default async function DoctorHome({
             <div className="card-head">
               <h2>Visits</h2>
               <span style={{ flex: 1 }} />
-              <span className="chip">{visits.length}</span>
+              <span className="mono small muted">{visits.length}</span>
             </div>
             {visits.length === 0 ? (
               <div className="empty">
@@ -120,13 +117,13 @@ export default async function DoctorHome({
                 </div>
               </div>
             ) : (
-              <div className="table-wrap">
-                <table>
+              <div className="table-wrap visits-table-wrap">
+                <table className="visits-table">
                   <thead>
                     <tr>
                       <th>Patient</th>
-                      <th>Visit</th>
-                      <th>Started</th>
+                      <th className="col-visit">Visit</th>
+                      <th className="col-started">Started</th>
                       <th>State</th>
                       <th />
                     </tr>
@@ -135,11 +132,16 @@ export default async function DoctorHome({
                     {visits.map((v) => (
                       <tr key={v.id}>
                         <td>
-                          <div className="strong">{v.patient_name}</div>
-                          <div className="tiny mono muted">{v.patient_code}</div>
+                          <Link href={`/doctor/visit/${v.code}`} className="strong visit-patient-link">
+                            {v.patient_name}
+                          </Link>
+                          <div className="tiny mono muted">
+                            {v.patient_code}
+                            <span className="mobile-only-meta"> · {v.code} · {hhmm(v.started_at)}</span>
+                          </div>
                         </td>
-                        <td className="mono tiny">{v.code}</td>
-                        <td className="small">{hhmm(v.started_at)}</td>
+                        <td className="mono tiny col-visit">{v.code}</td>
+                        <td className="small col-started">{hhmm(v.started_at)}</td>
                         <td>
                           {v.status === "sent" ? (
                             <span className="chip chip-green">sent</span>
@@ -148,7 +150,7 @@ export default async function DoctorHome({
                           ) : (
                             <span className="chip chip-teal">{v.status}</span>
                           )}
-                          {v.flags > 0 ? <span className="chip chip-red" style={{ marginLeft: 6 }}>red flag</span> : null}
+                          {v.flags > 0 ? <span className="chip chip-red" style={{ marginLeft: 8 }}>red flag</span> : null}
                         </td>
                         <td style={{ textAlign: "right" }}>
                           <Link href={`/doctor/visit/${v.code}`} className="btn btn-sm">
@@ -180,7 +182,7 @@ export default async function DoctorHome({
                 </select>
               </div>
 
-              <div className="row" style={{ gap: 10 }}>
+              <div className="row" style={{ gap: 12 }}>
                 <span className="rule" style={{ flex: 1 }} />
                 <span className="tiny muted">or register someone new</span>
                 <span className="rule" style={{ flex: 1 }} />
